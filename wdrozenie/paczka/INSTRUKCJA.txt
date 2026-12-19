@@ -1,0 +1,87 @@
+﻿HybridPM - INSTRUKCJA DLA ADMINISTRATORA
+========================================
+
+Aplikacja webowa działająca na jednym serwerze Windows. Pracownicy używają
+przeglądarki, na ich komputerach niczego się nie instaluje. Aplikacja nie łączy
+się z internetem ani z Azure i nie wymaga IIS, SQL Server ani instalacji .NET.
+
+WYMAGANIA
+- Windows Server 2016 lub nowszy albo Windows 11, 64-bit
+- prawa administratora na czas instalacji
+- wolny port TCP (domyślnie 8080)
+- dysk lokalny na dane. Baza NIE MOŻE leżeć na udziale sieciowym.
+- jeśli firma używa AppLocker lub WDAC: zgoda na HybridPM.Web.exe i skrypty
+  (pliki nie są podpisane cyfrowo)
+
+SPRAWDZENIE PACZKI
+    Get-FileHash .\HybridPM-1.0.0.zip
+Wynik musi być taki sam jak suma SHA256 otrzymana od autora inną drogą.
+
+PRÓBA NA JEDNYM KOMPUTERZE
+Skopiuj rozpakowany folder na dysk lokalny i uruchom wyprobuj.cmd. Strona działa
+tylko na tym komputerze. Po próbie wystarczy usunąć folder.
+
+INSTALACJA
+1. Przed rozpakowaniem: prawy przycisk na pliku zip > Właściwości > Odblokuj.
+2. Rozpakuj na dysk lokalny serwera, np. C:\Instalacja.
+3. Uruchom PowerShell jako administrator, przejdź do rozpakowanego folderu i wpisz:
+       .\instaluj.ps1
+   Inny port: .\instaluj.ps1 -Port 8090
+4. Gdy skrypt poprosi, otwórz na serwerze http://localhost:8080 i załóż konto
+   administratora. Dopiero potem skrypt otworzy port w zaporze.
+5. Dalej używaj adresu http://NAZWA-SERWERA:8080, także jako administrator.
+   Linki do ustawienia hasła powstają z adresu, pod którym otwarto stronę.
+
+GDZIE CO LEŻY
+    C:\Program Files\HybridPM       program
+    C:\ProgramData\HybridPM         dane
+        hybridpm.db                 baza
+        uploads                     załączniki
+        kopie                       kopie zapasowe
+        klucze                      klucze sesji
+        ustawienia.json             port, certyfikat, kopie
+Usługa Windows: HybridPM, na koncie NT SERVICE\HybridPM (bez praw administratora).
+Błędy: Podgląd zdarzeń > Dzienniki systemu Windows > Aplikacja.
+
+HTTPS (potrzebne przed wpisaniem prawdziwych danych)
+Bez HTTPS hasła idą siecią otwartym tekstem.
+1. Wystaw certyfikat z firmowego urzędu dla nazwy serwera i dodaj go do magazynu
+   Komputer lokalny > Osobisty.
+2. W certlm.msc: certyfikat > Wszystkie zadania > Zarządzaj kluczami prywatnymi >
+   dodaj NT SERVICE\HybridPM z prawem Odczyt.
+3. Zmień ustawienia.json:
+   {
+     "Kestrel": { "Endpoints": {
+       "Http":  { "Url": "http://*:8080" },
+       "Https": { "Url": "https://*:8443",
+                  "Certificate": { "Subject": "serwer.firma.local",
+                                   "Store": "My", "Location": "LocalMachine" } }
+     } },
+     "Backup": { "Hour": 2, "Keep": 14 }
+   }
+4. Otwórz port 8443:
+   New-NetFirewallRule -DisplayName "HybridPM HTTPS" -Direction Inbound -Protocol TCP -LocalPort 8443 -Action Allow -Profile Domain,Private
+5. Restart-Service HybridPM
+   Wejście przez http przekierowuje teraz na https.
+
+KOPIE ZAPASOWE
+Codziennie po 2:00 powstaje kopia bazy i załączników w C:\ProgramData\HybridPM\kopie.
+Aplikacja trzyma 14 ostatnich. Włącz ten folder do firmowego backupu, bo kopia na
+tym samym dysku nie chroni przed awarią dysku.
+
+Odtworzenie:
+1. Stop-Service HybridPM
+2. Przenieś w inne miejsce pliki hybridpm.db, hybridpm.db-wal, hybridpm.db-shm
+   oraz folder uploads.
+3. Skopiuj hybridpm.db i uploads z wybranej kopii do C:\ProgramData\HybridPM.
+4. Start-Service HybridPM
+
+AKTUALIZACJA
+Rozpakuj nową paczkę i uruchom .\instaluj.ps1. Skrypt zatrzymuje usługę, odkłada
+kopię bazy, podmienia program i zostawia dane. Gdy nowa wersja nie wstanie,
+przywraca poprzednią. Aplikacja zawiera własny .NET, więc poprawki bezpieczeństwa
+.NET przychodzą z nową paczką, a nie z Windows Update.
+
+USUNIĘCIE
+    .\odinstaluj.ps1
+Dane zostają w C:\ProgramData\HybridPM. Usuń je ręcznie, gdy nie są potrzebne.

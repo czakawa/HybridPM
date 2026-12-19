@@ -1,0 +1,16 @@
+@model LoginModel
+@{ Layout = "_Plain"; ViewData["Title"] = "Logowanie"; }
+<h1 class="h4 mb-3">Zaloguj się</h1>
+@if (!Context.Request.IsHttps && Context.Request.Host.Host != "localhost")
+{
+    <div class="alert alert-warning small">Połączenie nie jest szyfrowane. Używaj tylko danych testowych, dopóki administrator nie włączy HTTPS.</div>
+}
+<form method="post">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+    <input type="hidden" asp-for="ReturnUrl" />
+    <div class="mb-3"><label asp-for="Email" class="form-label"></label><input asp-for="Email" class="form-control" autocomplete="username" autofocus /><span asp-validation-for="Email" class="text-danger small"></span></div>
+    <div class="mb-3"><label asp-for="Password" class="form-label"></label><input asp-for="Password" class="form-control" autocomplete="current-password" /><span asp-validation-for="Password" class="text-danger small"></span></div>
+    <button class="btn btn-primary w-100">Zaloguj się</button>
+</form>
+<p class="text-secondary small mt-3 mb-0">Nie pamiętasz hasła? Administrator wygeneruje Ci link do ustawienia nowego.</p>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

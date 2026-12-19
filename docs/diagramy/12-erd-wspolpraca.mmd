@@ -1,0 +1,33 @@
+erDiagram
+  direction LR
+  work_item ||--o{ comment : ma
+  app_user ||--o{ comment : pisze
+  work_item ||--o{ checklist_item : ma
+  work_item ||--o{ work_item_label : ma
+  label ||--o{ work_item_label : oznacza
+  project ||--o{ label : ma
+  work_item ||--o{ work_item_link : "źródło i cel"
+  project ||--o{ attachment : ma
+  work_item |o--o{ attachment : ma
+  app_user ||--o{ notification : otrzymuje
+  work_item_link {
+    uuid source_id FK
+    uuid target_id FK
+    enum kind "Implements Relates"
+  }
+  attachment {
+    uuid project_id FK
+    uuid work_item_id FK
+    uuid uploaded_by_id FK
+    text file_name
+    text stored_name
+    bigint size
+  }
+  notification {
+    uuid user_id FK
+    uuid project_id FK
+    uuid work_item_id FK
+    enum kind
+    text text
+    timestamptz read_at
+  }

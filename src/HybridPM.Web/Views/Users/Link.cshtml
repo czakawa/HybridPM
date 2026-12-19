@@ -1,0 +1,9 @@
+@model AppUser
+@{ ViewData["Title"] = "Link do hasła"; }
+<h1 class="page-title">Link do ustawienia hasła</h1>
+<div class="panel form-narrow">
+    <p>Przekaż ten link osobie: <strong>@Model.DisplayName</strong>. Działa raz i przez 3 dni. Aplikacja nie wysyła go sama.</p>
+    <textarea class="form-control mb-3" rows="4" readonly id="link">@ViewData["Link"]</textarea>
+    <button type="button" class="btn btn-primary" data-copy="#link">Kopiuj link</button>
+    <a class="btn btn-link" asp-action="Index" asp-route-id="">Wróć do kont</a>
+</div>

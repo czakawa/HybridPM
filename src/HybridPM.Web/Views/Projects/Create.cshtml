@@ -1,0 +1,31 @@
+@model ProjectModel
+@{
+    ViewData["Title"] = "Nowy projekt";
+    var templates = new (ProjectTemplate Value, string Text, string[] Modes)[]
+    {
+        (ProjectTemplate.Hybrid, "Analiza i wdrożenie według planu, implementacja w sprintach.", ["waterfall", "agile", "waterfall"]),
+        (ProjectTemplate.Waterfall, "Pięć kolejnych faz z odbiorem po każdej.", ["waterfall", "waterfall", "waterfall", "waterfall", "waterfall"]),
+        (ProjectTemplate.Scrum, "Jedna faza z backlogiem i sprintami.", ["agile"]),
+        (ProjectTemplate.Empty, "Bez faz. Dodasz je samodzielnie.", [])
+    };
+}
+<h1 class="page-title">Nowy projekt</h1>
+<form method="post">
+    <fieldset class="mb-4">
+        <legend class="section-title">Szablon</legend>
+        <div class="templates">
+            @foreach (var t in templates)
+            {
+                <label class="template">
+                    <input type="radio" name="Template" value="@t.Value" checked="@(Model.Template == t.Value)" />
+                    <span class="template-strip" aria-hidden="true">@foreach (var m in t.Modes) { <i class="@m"></i> }</span>
+                    <strong>@Names.Of(t.Value)</strong><span>@t.Text</span>
+                </label>
+            }
+        </div>
+    </fieldset>
+    <div class="panel"><partial name="_Fields" /></div>
+    <button class="btn btn-primary">Utwórz projekt</button>
+    <a class="btn btn-link" asp-action="Index">Anuluj</a>
+</form>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

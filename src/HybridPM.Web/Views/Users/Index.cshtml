@@ -1,0 +1,41 @@
+@model UsersPage
+@{ ViewData["Title"] = "Konta i kalendarz"; }
+<div class="page-head"><h1 class="page-title">Konta</h1><div class="d-flex gap-2"><a class="btn btn-outline-secondary" asp-action="Log" asp-route-id=""><i class="bi bi-shield-check"></i> Dziennik</a><a class="btn btn-primary" asp-action="Create"><i class="bi bi-person-plus"></i> Dodaj osobę</a></div></div>
+<div class="panel p-0 table-responsive">
+    <table class="table align-middle mb-0">
+        <thead><tr><th>Osoba</th><th>E-mail</th><th>Godziny</th><th>Stan</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var u in Model.Users)
+        {
+            <tr class="@(u.IsActive ? "" : "opacity-50")">
+                <td>@u.DisplayName @if (u.IsAdmin) { <span class="badge text-bg-secondary">administrator</span> }</td>
+                <td>@u.Email</td><td>@u.HoursPerDay.Num() h</td>
+                <td>@(!u.IsActive ? "Zablokowane" : u.PasswordHash is null ? "Czeka na hasło" : "Aktywne")</td>
+                <td class="text-end text-nowrap">
+                    <a class="btn btn-sm btn-outline-secondary" asp-action="Edit" asp-route-id="@u.Id">Edytuj</a>
+                    <a class="btn btn-sm btn-outline-secondary" asp-action="Export" asp-route-id="@u.Id">Kopia danych</a>
+                    @if (u.IsActive) { <form asp-action="Link" asp-route-id="@u.Id" method="post" class="d-inline"><button class="btn btn-sm btn-outline-secondary">Link do hasła</button></form> }
+                    @if (u.Id != Model.CurrentUserId)
+                    {
+                        <form asp-action="Toggle" asp-route-id="@u.Id" method="post" class="d-inline"><button class="btn btn-sm btn-outline-secondary">@(u.IsActive ? "Zablokuj" : "Odblokuj")</button></form>
+                        <form asp-action="Anonymize" asp-route-id="@u.Id" method="post" class="d-inline" data-confirm="Usunąć trwale dane osobowe: @u.DisplayName? Tego nie da się cofnąć."><button class="btn btn-sm btn-outline-danger">Usuń dane</button></form>
+                    }
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>
+<h2 class="section-title">Dodatkowe dni wolne</h2>
+<p class="text-secondary">Święta ustawowe i weekendy są uwzględnione automatycznie. Tu wpisz tylko dni wolne w firmie.</p>
+<div class="panel">
+    @foreach (var d in Model.DaysOff)
+    {
+        <form asp-action="DeleteDayOff" asp-route-id="@d.Id" method="post" class="chip"><span>@d.Day.Pl() · @d.Name</span><button class="btn-close btn-close-sm" aria-label="Usuń @d.Day.Pl()"></button></form>
+    }
+    <form asp-action="AddDayOff" method="post" class="row g-2 align-items-end">
+        <div class="col-auto"><label class="form-label" for="day">Dzień</label><input id="day" type="date" name="day" class="form-control" required /></div>
+        <div class="col-auto"><label class="form-label" for="dname">Opis</label><input id="dname" name="name" class="form-control" maxlength="120" /></div>
+        <div class="col-auto"><button class="btn btn-outline-primary">Dodaj dzień</button></div>
+    </form>
+</div>

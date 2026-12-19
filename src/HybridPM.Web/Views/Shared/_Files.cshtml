@@ -1,0 +1,19 @@
+@model FilesPanel
+@foreach (var f in Model.Files)
+{
+    <div class="check-row">
+        <span><i class="bi bi-paperclip"></i> <a asp-controller="Files" asp-action="Get" asp-route-id="@f.Id">@f.FileName</a> <small class="text-secondary">@Display.FileSize(f.Size) · @f.UploadedBy.DisplayName</small></span>
+        @if (Model.CanEdit && (f.UploadedById == Model.UserId || Model.IsManager))
+        {
+            <form asp-controller="Files" asp-action="Delete" asp-route-id="@f.Id" method="post" data-confirm="Usunąć plik @f.FileName?" data-ajax="@(Model.ItemId is null ? "off" : "on")" data-card-reload><input type="hidden" name="projectId" value="@Model.ProjectId" /><button class="btn-close btn-close-sm" aria-label="Usuń plik @f.FileName"></button></form>
+        }
+    </div>
+}
+@if (Model.CanEdit)
+{
+    <form asp-controller="Files" asp-action="Add" asp-route-id="@Model.ProjectId" method="post" enctype="multipart/form-data" class="inline-add" data-ajax="@(Model.ItemId is null ? "off" : "on")" data-card-reload>
+        <input type="hidden" name="itemId" value="@Model.ItemId" />
+        <input type="file" name="file" class="form-control form-control-sm" required aria-label="Plik, najwyżej 10 MB" />
+        <button class="btn btn-sm btn-outline-secondary">Dodaj</button>
+    </form>
+}

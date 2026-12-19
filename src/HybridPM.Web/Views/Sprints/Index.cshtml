@@ -1,0 +1,118 @@
+@model SprintsPage
+@using System.Text.Json
+@{
+    var nav = (ProjectNav)ViewData["Nav"]!;
+    ViewData["Title"] = "Backlog i sprinty";
+    var g = Model.Graph;
+    var phase = Model.Phase;
+    var close = TempData["CloseResult"] is string json ? JsonSerializer.Deserialize<SprintCloseResult>(json) : null;
+    var epics = Model.Epics.ToDictionary(e => e.Id, e => e.Title);
+    void Row(WorkItem i)
+    {
+        <div class="backlog-row @(g.IsDone(i) ? "is-done" : "")" data-id="@i.Id">
+            <i class="bi bi-grip-vertical grip" aria-hidden="true"></i><i class="bi @Display.Icon(i.Type)" title="@Names.Of(i.Type)"></i>
+            <a href="#" data-card="@i.Id"><span class="nr">#@i.Number</span> @i.Title</a>
+            @if (i.ParentId is { } pid && epics.TryGetValue(pid, out var epic)) { <span class="epic">@epic</span> }
+            <span class="points @(i.StoryPoints is null ? "missing" : "")" title="Punkty">@(i.StoryPoints?.ToString() ?? "?")</span>
+        </div>
+    }
+}
+<div class="page-head">
+    <h1 class="page-title">Backlog i sprinty</h1>
+    @if (g.Phases.Count(p => p.Mode == PhaseMode.Agile) > 1) { <form method="get"><select name="phaseId" class="form-select form-select-sm" data-autosubmit aria-label="Faza">@foreach (var ph in g.Phases.Where(p => p.Mode == PhaseMode.Agile)) { <option value="@ph.Id" selected="@(ph.Id == phase?.Id)">@ph.Name</option> }</select></form> }
+</div>
+@if (phase is null) { <div class="panel empty"><h2 class="h5">Projekt nie ma fazy zwinnej</h2><p class="mb-0">Dodaj ją na stronie przeglądu, jeśli część pracy ma iść w sprintach.</p></div> }
+else
+{
+    var f = Model.Forecast!;
+    if (close is not null)
+    {
+        <div class="close-result">
+            <div><strong>Sprint @close.Number zamknięty: @close.Completed pkt</strong>@if (close.Returned > 0) { <span>Do backlogu wróciło: @close.Returned</span> }</div>
+            @if (close.FinishBefore != close.FinishAfter) { <div class="shift"><span>Koniec projektu</span><s>@close.FinishBefore.Pl()</s><i class="bi bi-arrow-right"></i><b>@close.FinishAfter.Pl()</b></div> }
+            else { <div class="shift"><span>Koniec projektu bez zmian:</span><b>@close.FinishAfter.Pl()</b></div> }
+            <a class="btn btn-sm btn-outline-primary" asp-controller="Schedule" asp-action="Index" asp-route-id="@g.Project.Id">Pokaż na Gantcie</a>
+        </div>
+    }
+    if (f.Warning is not null && phase.Status != PhaseStatus.Completed) { <div class="alert alert-warning">@f.Warning</div> }
+    <div class="stats">
+        <div class="stat"><span>Pozostało</span><strong>@f.RemainingPoints <small>z @f.TotalPoints pkt</small></strong></div>
+        <div class="stat"><span>@(Model.Closed.Count == 0 ? "Prędkość zakładana" : "Średnia prędkość")</span><strong>@f.Forecast.Velocity.Num() <small>pkt na sprint</small></strong></div>
+        <div class="stat"><span>Do końca fazy</span><strong>@(phase.Status == PhaseStatus.Completed ? "0" : f.TotalPoints == 0 ? "?" : f.Forecast.ExpectedSprints?.ToString() ?? "?") <small>@Display.Word(f.Forecast.ExpectedSprints ?? 5, "sprint", "sprinty", "sprintów")@(Model.Active is not null ? ", licząc trwający" : "")@(f.Forecast.PessimisticSprints is { } w && w != f.Forecast.ExpectedSprints ? $", pesymistycznie {w}" : "")</small></strong></div>
+        <div class="stat"><span>Oczekiwany koniec projektu</span><strong>@g.Project.ExpectedFinish.Pl()</strong></div>
+    </div>
+    <div class="charts">
+        <section class="panel"><h2 class="panel-title">Spalanie</h2><div class="chart"><canvas id="burndown" role="img" aria-label="Wykres spalania sprintu"></canvas></div></section>
+        <section class="panel"><h2 class="panel-title">Prędkość zespołu</h2><div class="chart"><canvas id="velocity" role="img" aria-label="Punkty planowane i wykonane w sprintach"></canvas></div></section>
+    </div>
+    <script type="application/json" id="chart-data">@Html.Raw(Model.ChartJson)</script>
+    <div id="backlog" data-project="@g.Project.Id" data-phase="@phase.Id" data-edit="@(nav.CanOwnBacklog ? "true" : "false")">
+        @foreach (var sprint in new[] { Model.Active, Model.Planned })
+        {
+            if (sprint is null) { continue; }
+            var list = g.Backlog(phase.Id).Where(i => i.SprintId == sprint.Id).OrderBy(i => i.Position).ToList();
+            var points = list.Sum(i => i.StoryPoints ?? 0);
+            <section class="panel sprint-box">
+                <header>
+                    <div><h2 class="panel-title">Sprint @sprint.Number <span class="badge @(sprint.Status == SprintStatus.Active ? "text-bg-success" : "text-bg-secondary")">@Names.Of(sprint.Status).ToLower()</span></h2><span class="text-secondary small">@sprint.StartDate.Pl() – @sprint.EndDate.Pl()@(string.IsNullOrEmpty(sprint.Goal) ? "" : $" · {sprint.Goal}")</span></div>
+                    <div class="d-flex gap-2 align-items-center">
+                        <span class="small">@(sprint.Status == SprintStatus.Active ? $"{list.Where(g.IsDone).Sum(i => i.StoryPoints ?? 0)} z {points} pkt" : $"{points} pkt")@(sprint.Status == SprintStatus.Planned && points > f.Forecast.Velocity ? $", powyżej prędkości {f.Forecast.Velocity.Num()}" : "")</span>
+                        @if (nav.CanOwnBacklog)
+                        {
+                            if (sprint.Status == SprintStatus.Active) { <form asp-action="Close" asp-route-id="@g.Project.Id" method="post" data-confirm="Zamknąć sprint @sprint.Number? Niewykonane elementy (@list.Count(i => !g.IsDone(i))) wrócą do backlogu."><input type="hidden" name="phaseId" value="@phase.Id" /><input type="hidden" name="sprintId" value="@sprint.Id" /><button class="btn btn-sm btn-primary">Zamknij sprint</button></form> }
+                            else
+                            {
+                                <form asp-action="Start" asp-route-id="@g.Project.Id" method="post"><input type="hidden" name="phaseId" value="@phase.Id" /><input type="hidden" name="sprintId" value="@sprint.Id" /><button class="btn btn-sm btn-primary" disabled="@(Model.Active is not null)" title="@(Model.Active is not null ? "Najpierw zamknij trwający sprint" : "")">Rozpocznij</button></form>
+                                <form asp-action="Delete" asp-route-id="@g.Project.Id" method="post" data-confirm="Usunąć zaplanowany sprint? Jego elementy wrócą do backlogu."><input type="hidden" name="phaseId" value="@phase.Id" /><input type="hidden" name="sprintId" value="@sprint.Id" /><button class="btn btn-sm btn-outline-danger">Usuń</button></form>
+                            }
+                        }
+                    </div>
+                </header>
+                <div class="backlog-list" data-sprint="@sprint.Id">@foreach (var i in list) { Row(i); }</div>
+            </section>
+        }
+        @if (nav.CanOwnBacklog && Model.Planned is null && phase.Status is not PhaseStatus.Completed)
+        {
+            <form asp-action="Create" asp-route-id="@g.Project.Id" method="post" class="panel plan-sprint">
+                <input type="hidden" name="phaseId" value="@phase.Id" />
+                <div class="flex-fill"><label class="form-label" for="goal">Cel następnego sprintu</label><input id="goal" name="goal" class="form-control" maxlength="300" /></div>
+                <div><label class="form-label" for="start">Początek</label><input id="start" type="date" name="start" class="form-control" /></div>
+                <button class="btn btn-outline-primary">Zaplanuj sprint</button>
+                <div class="form-text w-100">Bez podanej daty sprint zacznie się zaraz po poprzednim. Długość: @Display.Count(phase.SprintLengthDays, "dzień roboczy", "dni robocze", "dni roboczych").</div>
+            </form>
+        }
+        <section class="panel sprint-box">
+            <header><h2 class="panel-title">Backlog</h2><span class="small">@g.Backlog(phase.Id).Where(i => i.SprintId is null && !g.IsDone(i)).Sum(i => i.StoryPoints ?? 0) pkt</span></header>
+            <div class="backlog-list" data-sprint="">@foreach (var i in g.Backlog(phase.Id).Where(i => i.SprintId is null && !g.IsDone(i)).OrderBy(i => i.Position)) { Row(i); }</div>
+            @if (nav.CanOwnBacklog && phase.Status != PhaseStatus.Completed)
+            {
+                <form asp-action="AddItem" asp-route-id="@g.Project.Id" method="post" class="add-item">
+                    <input type="hidden" name="phaseId" value="@phase.Id" />
+                    <select name="type" class="form-select form-select-sm" aria-label="Typ"><option value="Story">Historyjka</option><option value="Bug">Błąd</option><option value="Epic">Epik</option></select>
+                    <input name="title" class="form-control form-control-sm" placeholder="Nowy element backlogu" required maxlength="250" aria-label="Tytuł" />
+                    <input type="number" min="0" name="points" class="form-control form-control-sm num" placeholder="pkt" aria-label="Punkty" />
+                    <select name="epicId" class="form-select form-select-sm" aria-label="Epik"><option value="">Bez epiku</option>@foreach (var e in Model.Epics) { <option value="@e.Id">@e.Title</option> }</select>
+                    <button class="btn btn-sm btn-primary">Dodaj</button>
+                </form>
+            }
+        </section>
+        @if (Model.Epics.Count > 0)
+        {
+            <section class="panel"><h2 class="panel-title">Epiki</h2>
+                @foreach (var e in Model.Epics)
+                {
+                    var parts = g.Children[e.Id].ToList();
+                    var all = parts.Sum(i => i.StoryPoints ?? 0); var done = parts.Where(g.IsDone).Sum(i => i.StoryPoints ?? 0);
+                    <div class="epic-row"><a href="#" data-card="@e.Id">@e.Title</a><div class="meter"><i style="width:@(all == 0 ? 0 : 100 * done / all)%"></i></div><span class="small">@done z @all pkt</span></div>
+                }
+            </section>
+        }
+        @if (Model.Closed.Count > 0)
+        {
+            <section class="panel p-0 table-responsive"><table class="table mb-0"><thead><tr><th>Zamknięty sprint</th><th>Daty</th><th>Cel</th><th class="text-end">Plan</th><th class="text-end">Wykonano</th></tr></thead><tbody>
+            @foreach (var s in Model.Closed) { <tr><td>Sprint @s.Number</td><td class="text-nowrap">@s.StartDate.Pl() – @s.EndDate.Pl()</td><td>@s.Goal</td><td class="text-end">@s.CommittedPoints</td><td class="text-end">@s.CompletedPoints</td></tr> }
+            </tbody></table></section>
+        }
+    </div>
+}
+@section Scripts { <script src="~/lib/sortablejs/Sortable.min.js"></script><script src="~/lib/chartjs/chart.umd.min.js"></script><script src="~/js/sprints.js" asp-append-version="true"></script> }

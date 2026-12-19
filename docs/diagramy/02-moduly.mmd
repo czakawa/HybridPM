@@ -1,0 +1,32 @@
+flowchart TB
+  B["Przeglądarka<br/>strony HTML, Gantt, tablica"]
+  subgraph web["HybridPM.Web – ASP.NET Core MVC"]
+    C["KONTROLERY<br/>żądania, walidacja, uprawnienia"]
+    V["WIDOKI<br/>Razor, modele widoku,<br/>JavaScript"]
+  end
+  subgraph core["HybridPM.Core – MODEL"]
+    RP["Reports"]
+    PL["Planning"]
+    RS["Resources"]
+    AG["Agile"]
+    WK["Work"]
+    PR["Projects"]
+    ID["Identity"]
+    EF["DbContext<br/>Entity Framework Core"]
+  end
+  EN["HybridPM.Planning<br/>CPM, prognoza, postęp<br/>czyste obliczenia"]
+  DB[("SQLite")]
+  B -->|HTTP| C
+  C -->|model widoku| V
+  V -->|HTML| B
+  C -->|JSON dla Gantta i tablicy| B
+  C --> RP & PL & RS & AG & WK & PR & ID
+  RP --> PL & RS
+  PL --> AG
+  AG --> WK
+  RS --> WK
+  WK --> PR
+  PR --> ID
+  PL --> EN
+  ID --> EF
+  EF --> DB

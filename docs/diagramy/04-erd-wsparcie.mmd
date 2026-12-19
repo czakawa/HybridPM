@@ -1,0 +1,55 @@
+erDiagram
+  direction LR
+  project ||--o{ project_member : ma
+  app_user ||--o{ project_member : uczestniczy
+  app_user ||--o{ absence : ma
+  app_user ||--o{ assignment : "przydział do zadania"
+  work_item ||--o{ assignment : ma
+  app_user ||--o{ phase_allocation : "wymiar w fazie"
+  phase ||--o{ phase_allocation : ma
+  app_user {
+    uuid id PK
+    text email UK
+    text display_name
+    text password_hash
+    text security_stamp
+    bool is_admin
+    bool is_active
+    numeric hours_per_day
+    timestamptz lockout_end
+    timestamptz anonymized_at
+  }
+  project_member {
+    uuid project_id FK
+    uuid user_id FK
+    enum role "Manager ProductOwner Member Viewer"
+  }
+  absence {
+    uuid user_id FK
+    date from_date
+    date to_date
+  }
+  assignment {
+    uuid work_item_id FK
+    uuid user_id FK
+    numeric hours "kaskada"
+  }
+  phase_allocation {
+    uuid phase_id FK
+    uuid user_id FK
+    int percent "zwinnie"
+  }
+  company_day_off {
+    uuid id PK
+    date day UK
+    text name
+  }
+  audit_event {
+    uuid id PK
+    uuid actor_id
+    text actor_name
+    uuid project_id
+    uuid entity_id
+    text action
+    timestamptz at
+  }

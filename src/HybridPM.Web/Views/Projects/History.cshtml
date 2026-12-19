@@ -1,0 +1,10 @@
+@model HistoryPage
+@{ ViewData["Title"] = "Historia"; }
+<h1 class="page-title">Historia zmian</h1>
+<div class="panel p-0 table-responsive"><table class="table mb-0"><thead><tr><th>Kiedy</th><th>Kto</th><th>Co</th></tr></thead><tbody>
+@foreach (var e in Model.Events) { <tr><td class="text-nowrap">@e.At.Local()</td><td class="text-nowrap">@e.ActorName</td><td>@e.Action</td></tr> }
+</tbody></table></div>
+<div class="d-flex gap-2">
+    @if (Model.Page > 1) { <a class="btn btn-outline-secondary" asp-route-page="@(Model.Page - 1)">Nowsze</a> }
+    @if (Model.HasMore) { <a class="btn btn-outline-secondary" asp-route-page="@(Model.Page + 1)">Starsze</a> }
+</div>

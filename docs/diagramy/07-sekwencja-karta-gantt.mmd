@@ -1,0 +1,33 @@
+sequenceDiagram
+  autonumber
+  actor U as Członek zespołu
+  participant V as Widok tablicy (JS)
+  participant C as BoardController
+  participant W as WorkItemService
+  participant P as PlanningService
+  participant D as SQLite
+  U->>V: przeciąga kartę do kolumny „Gotowe”
+  V->>C: POST /Board/Move (id, kolumna, wersja)
+  C->>W: MoveAsync(...)
+  alt ktoś zmienił kartę wcześniej
+    W-->>C: konflikt wersji
+    C-->>V: 409
+    V-->>U: karta wraca, świeże dane
+  else przekroczony limit WIP
+    W-->>C: naruszona reguła
+    C-->>V: 422 z opisem
+    V-->>U: karta wraca, komunikat
+  else poprawnie
+    W->>D: BEGIN, zmiana kolumny i historia
+    alt zadanie kaskadowe
+      W->>D: postęp 100%, rzeczywisty koniec = dziś
+    else historyjka lub błąd
+      W->>D: element wykonany, mniej punktów do zrobienia
+    end
+    W->>P: zdarzenie WorkItemChanged
+    P->>D: przeliczone terminy
+    W->>D: COMMIT
+    W-->>C: karta i zmienione terminy
+    C-->>V: 200, JSON
+    V-->>U: tablica i Gantt są zgodne
+  end

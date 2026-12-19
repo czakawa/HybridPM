@@ -1,0 +1,23 @@
+@model List<Notification>
+@{
+    ViewData["Title"] = "Powiadomienia";
+    string Icon(NotificationKind k) => k switch { NotificationKind.Assigned => "bi-person-check", NotificationKind.Commented => "bi-chat", NotificationKind.DueSoon => "bi-alarm", _ => "bi-calendar3-range" };
+}
+<div class="page-head"><h1 class="page-title">Powiadomienia</h1>
+    @if (Model.Any(n => n.ReadAt is null)) { <form asp-action="Read" asp-route-id="" method="post"><button class="btn btn-outline-secondary">Oznacz wszystkie jako przeczytane</button></form> }
+</div>
+<div class="panel">
+    @if (Model.Count == 0) { <p class="mb-0">Nie masz powiadomień. Pojawią się tu nowe przydziały, komentarze do Twoich zadań, zbliżające się terminy i przesunięcia projektów.</p> }
+    @foreach (var n in Model)
+    {
+        <div class="item-row @(n.ReadAt is null ? "unread" : "")">
+            <i class="bi @Icon(n.Kind)" aria-hidden="true"></i>
+            <span class="item-main">
+                @if (n.WorkItemId is { } item) { <a href="#" data-card="@item">@n.Text</a> }
+                else { <a asp-controller="Schedule" asp-action="Index" asp-route-id="@n.ProjectId">@n.Text</a> }
+                <small>@n.CreatedAt.Local()</small>
+            </span>
+            @if (n.ReadAt is null) { <form asp-action="Read" asp-route-id="@n.Id" method="post"><button class="btn btn-sm btn-link">Przeczytane</button></form> }
+        </div>
+    }
+</div>

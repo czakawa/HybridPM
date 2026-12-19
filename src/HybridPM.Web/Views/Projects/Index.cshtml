@@ -1,0 +1,11 @@
+@model List<ProjectSummary>
+@{ ViewData["Title"] = "Projekty"; var archived = (bool)ViewData["Archived"]!; }
+<div class="page-head">
+    <h1 class="page-title">Projekty</h1>
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-secondary" asp-action="Index" asp-route-archived="@(!archived)">@(archived ? "Ukryj archiwum" : "Pokaż archiwum")</a>
+        <form asp-action="CreateDemo" method="post"><button class="btn btn-outline-secondary">Dodaj projekt pokazowy</button></form>
+        <a class="btn btn-primary" asp-action="Create"><i class="bi bi-plus-lg"></i> Nowy projekt</a>
+    </div>
+</div>
+<partial name="_Table" />

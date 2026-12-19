@@ -1,0 +1,9 @@
+stateDiagram-v2
+  direction LR
+  [*] --> Planowana
+  Planowana --> Aktywna : start [bramki blokujące poprzedników przyjęte]
+  Aktywna --> Przegląd : zgłoszenie do bramki
+  Przegląd --> Aktywna : decyzja odrzucona
+  Przegląd --> Zakończona : decyzja przyjęta lub warunkowa
+  Aktywna --> Zakończona : zakończenie [faza bez bramki]
+  Zakończona --> [*]

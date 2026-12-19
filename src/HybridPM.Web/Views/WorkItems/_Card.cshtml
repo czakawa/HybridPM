@@ -1,0 +1,117 @@
+@model CardPage
+@{
+    var i = Model.Item;
+    var edit = Model.IsOpen && Model.Role != ProjectRole.Viewer;
+    var manager = Model.IsOpen && Model.Role == ProjectRole.Manager;
+    var owner = manager || (Model.IsOpen && Model.Role == ProjectRole.ProductOwner);
+    var block = i.Type == WorkItemType.AgileBlock;
+}
+<div class="modal-header">
+    <div><span class="small text-secondary"><i class="bi @Display.Icon(i.Type)"></i> @i.Project.Code-@i.Number · @Names.Of(i.Type) · @i.Phase.Name@(i.Sprint is null ? "" : $" · sprint {i.Sprint.Number}")</span>
+        <h2 class="modal-title h5">@i.Title</h2></div>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button>
+</div>
+<div class="modal-body card-body-grid" data-card-id="@i.Id">
+    <div>
+        <form asp-controller="WorkItems" asp-action="Save" asp-route-id="@i.Id" method="post" data-ajax data-card-reload>
+            <fieldset disabled="@(!edit)">
+                <input type="hidden" name="version" value="@i.Version" />
+                <div class="mb-2"><label class="form-label" for="f-title">Tytuł</label><input id="f-title" name="title" value="@i.Title" class="form-control" required maxlength="250" /></div>
+                <div class="mb-2"><label class="form-label" for="f-desc">Opis</label><textarea id="f-desc" name="description" class="form-control" rows="4" maxlength="10000">@i.Description</textarea></div>
+                <div class="row g-2 mb-2">
+                    <div class="col-sm-4"><label class="form-label" for="f-prio">Priorytet</label><select id="f-prio" name="priority" class="form-select">@foreach (var p in Enum.GetValues<Priority>()) { <option value="@p" selected="@(p == i.Priority)">@Names.Of(p)</option> }</select></div>
+                    <div class="col-sm-4"><label class="form-label" for="f-due">Termin</label><input id="f-due" type="date" name="dueDate" value="@i.DueDate.Iso()" class="form-control" /></div>
+                    @if (i.IsBacklogItem)
+                    {
+                        <div class="col-sm-4"><label class="form-label" for="f-points">Punkty</label><input id="f-points" type="number" min="0" max="1000" name="storyPoints" value="@i.StoryPoints" class="form-control" readonly="@(!owner)" /></div>
+                        <div class="col-12"><label class="form-label" for="f-epic">Epik</label><select id="f-epic" name="parentId" class="form-select"><option value="">Bez epiku</option>@foreach (var e in Model.Epics) { <option value="@e.Id" selected="@(e.Id == i.ParentId)">@e.Title</option> }</select></div>
+                    }
+                    @if (i.Type == WorkItemType.Task) { <div class="col-sm-4"><label class="form-label" for="f-hours">Pracochłonność (h)</label><input id="f-hours" name="estimateHours" inputmode="decimal" value="@i.EstimateHours.Num()" class="form-control" readonly="@(!manager || Model.IsSummary)" /></div> }
+                    <div class="col-12"><label class="form-label" for="f-labels">Etykiety</label><input id="f-labels" name="labels" value="@string.Join(", ", i.Labels.Select(l => l.Label.Name))" class="form-control" placeholder="Oddziel przecinkami" /></div>
+                </div>
+                @if (edit) { <button class="btn btn-primary">Zapisz</button> }
+            </fieldset>
+        </form>
+
+        @if (!block)
+        {
+            <h3 class="card-section">Checklista @if (i.Checklist.Count > 0) { <small>@i.Checklist.Count(c => c.IsDone) z @i.Checklist.Count</small> }</h3>
+            @foreach (var c in i.Checklist.OrderBy(c => c.Position))
+            {
+                <div class="check-row">
+                    <form asp-controller="WorkItems" asp-action="ToggleCheck" asp-route-id="@c.Id" method="post" data-ajax data-card-reload><label><input type="checkbox" class="form-check-input" checked="@c.IsDone" disabled="@(!edit)" data-autosubmit /> <span class="@(c.IsDone ? "done" : "")">@c.Text</span></label></form>
+                    @if (edit) { <form asp-controller="WorkItems" asp-action="DeleteCheck" asp-route-id="@c.Id" method="post" data-ajax data-card-reload><button class="btn-close btn-close-sm" aria-label="Usuń punkt @c.Text"></button></form> }
+                </div>
+            }
+            @if (edit) { <form asp-controller="WorkItems" asp-action="AddCheck" asp-route-id="@i.Id" method="post" data-ajax data-card-reload class="inline-add"><input name="text" class="form-control form-control-sm" placeholder="Nowy punkt" maxlength="300" required aria-label="Nowy punkt checklisty" /><button class="btn btn-sm btn-outline-secondary">Dodaj</button></form> }
+        }
+        @if (!block) { <h3 class="card-section">Załączniki</h3><partial name="_Files" model="Model.Files" /> }
+        <h3 class="card-section">Komentarze</h3>
+        @foreach (var c in i.Comments.OrderBy(c => c.CreatedAt)) { <div class="comment"><span class="avatar sm">@c.Author.Initials</span><div><strong>@c.Author.DisplayName</strong> <small>@c.CreatedAt.Local()</small><p>@c.Text</p></div></div> }
+        @if (edit) { <form asp-controller="WorkItems" asp-action="Comment" asp-route-id="@i.Id" method="post" data-ajax data-card-reload><textarea name="text" class="form-control form-control-sm mb-1" rows="2" placeholder="Napisz komentarz" required maxlength="4000" aria-label="Komentarz"></textarea><button class="btn btn-sm btn-outline-primary">Skomentuj</button></form> }
+    </div>
+    <aside>
+        @if (edit && !block && !Model.IsSummary && i.Type != WorkItemType.Epic)
+        {
+            <form asp-controller="Board" asp-action="Move" asp-route-id="@i.ProjectId" method="post" data-ajax data-card-reload class="mb-3">
+                <input type="hidden" name="itemId" value="@i.Id" /><input type="hidden" name="version" value="@i.Version" /><input type="hidden" name="index" value="9999" />
+                <label class="form-label" for="f-state">Stan</label>
+                <select id="f-state" name="columnId" class="form-select" data-autosubmit>@foreach (var c in Model.Columns) { <option value="@c.Id" selected="@(c.Id == i.ColumnId)">@c.Name</option> }</select>
+            </form>
+        }
+        <dl class="facts">
+            @if (Model.IsSummary || block || i.Type == WorkItemType.Epic) { <div><dt>Stan</dt><dd>wyliczany</dd></div> }
+            else if (!edit) { <div><dt>Stan</dt><dd>@i.Column.Name</dd></div> }
+            @if (i.IsWaterfall || block)
+            {
+                <div><dt>Początek</dt><dd>@i.PlannedStart.Pl()</dd></div><div><dt>Koniec</dt><dd>@i.PlannedFinish.Pl()</dd></div>
+                <div><dt>Czas</dt><dd>@Display.Count(i.DurationDays, "dzień", "dni", "dni")</dd></div>
+                <div><dt>Zapas</dt><dd>@(i.IsCritical ? "0, zadanie krytyczne" : i.TotalFloat?.ToString() ?? "–")</dd></div>
+                if (i.ConstraintDate is not null) { <div><dt>Nie wcześniej niż</dt><dd>@i.ConstraintDate.Pl()</dd></div> }
+            }
+            @if (i.ActualStart is not null) { <div><dt>Rozpoczęto</dt><dd>@i.ActualStart.Pl()</dd></div> }
+            @if (i.ActualFinish is not null) { <div><dt>Zakończono</dt><dd>@i.ActualFinish.Pl()</dd></div> }
+        </dl>
+        @if (!block && !Model.IsSummary && i.Type != WorkItemType.Epic)
+        {
+            <h3 class="card-section">Osoby</h3>
+            @foreach (var a in i.Assignments)
+            {
+                <div class="check-row"><span><span class="avatar sm">@a.User.Initials</span> @a.User.DisplayName@(i.IsWaterfall ? $", {a.Hours.Num()} h" : "")</span>
+                    @if (edit) { <form asp-controller="WorkItems" asp-action="Unassign" asp-route-id="@i.Id" method="post" data-ajax data-card-reload><input type="hidden" name="userId" value="@a.UserId" /><button class="btn-close btn-close-sm" aria-label="Usuń przydział: @a.User.DisplayName"></button></form> }</div>
+            }
+            @if (edit)
+            {
+                <form asp-controller="WorkItems" asp-action="Assign" asp-route-id="@i.Id" method="post" data-ajax data-card-reload class="inline-add">
+                    <select name="userId" class="form-select form-select-sm" aria-label="Osoba">@foreach (var m in Model.Members) { <option value="@m.UserId">@m.User.DisplayName</option> }</select>
+                    @if (i.IsWaterfall) { <input name="hours" inputmode="decimal" class="form-control form-control-sm num" placeholder="h" aria-label="Godziny" /> }
+                    <button class="btn btn-sm btn-outline-secondary">Przydziel</button>
+                </form>
+            }
+        }
+        @if (Model.Links.Count > 0)
+        {
+            <h3 class="card-section">Zależności</h3>
+            @foreach (var (link, other, incoming) in Model.Links) { <div class="small mb-1">@(incoming ? "Po:" : "Przed:") <a href="#" data-card="@other.Id">#@other.Number @other.Title</a> <span class="text-secondary">@link.Type@(link.LagDays == 0 ? "" : link.LagDays.ToString("+0;-0"))</span></div> }
+        }
+        @if (!block)
+        {
+            <h3 class="card-section">Powiązania</h3>
+            @foreach (var (link, other, incoming) in Model.Related)
+            {
+                <div class="check-row small"><span>@(link.Kind == ItemLinkKind.Implements && incoming ? "Realizowane przez" : Names.Of(link.Kind)) <a href="#" data-card="@other.Id">#@other.Number @other.Title</a></span>
+                    @if (edit) { <form asp-controller="WorkItems" asp-action="Unlink" asp-route-id="@link.Id" method="post" data-ajax data-card-reload><button class="btn-close btn-close-sm" aria-label="Usuń powiązanie z #@other.Number"></button></form> }</div>
+            }
+            @if (edit)
+            {
+                <form asp-controller="WorkItems" asp-action="Link" asp-route-id="@i.Id" method="post" data-ajax data-card-reload class="inline-add">
+                    <select name="kind" class="form-select form-select-sm" aria-label="Rodzaj powiązania">@foreach (var k in Enum.GetValues<ItemLinkKind>()) { <option value="@k">@Names.Of(k)</option> }</select>
+                    <input type="number" min="1" name="number" class="form-control form-control-sm num" placeholder="nr" required aria-label="Numer elementu" />
+                    <button class="btn btn-sm btn-outline-secondary">Powiąż</button>
+                </form>
+            }
+        }
+        <details class="mt-3"><summary>Historia karty</summary>@foreach (var h in Model.History) { <div class="small mt-2">@h.Action<br /><span class="text-secondary">@h.ActorName · @h.At.Local()</span></div> }</details>
+        @if (!block && (i.IsWaterfall ? manager : owner)) { <form asp-controller="WorkItems" asp-action="Delete" asp-route-id="@i.Id" method="post" data-ajax data-confirm="Usunąć #@i.Number @i.Title?" class="mt-3"><button class="btn btn-sm btn-outline-danger">Usuń element</button></form> }
+    </aside>
+</div>

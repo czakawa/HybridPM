@@ -1,0 +1,109 @@
+classDiagram
+  direction TB
+  class Project {
+    +code
+    +name
+    +startDate
+    +status
+    +approach() Approach
+    +progress() Percent
+  }
+  class Phase {
+    <<abstract>>
+    +name
+    +position
+    +status
+    +plannedEffortH
+    +progress()* Percent
+    +canStart() bool
+  }
+  class WaterfallPhase {
+    +progress() Percent
+  }
+  class AgilePhase {
+    +sprintLengthDays
+    +initialVelocity
+    +velocityWindow
+    +velocity() number
+    +forecast() Forecast
+    +progress() Percent
+  }
+  class Gate {
+    +blocking
+    +decision
+    +decide(user, decision, justification)
+  }
+  class GateCriterion {
+    +text
+    +met
+  }
+  class WorkItem {
+    +number
+    +type
+    +title
+    +plannedStart
+    +plannedFinish
+    +moveTo(column)
+  }
+  class Sprint {
+    +goal
+    +startDate
+    +endDate
+    +status
+    +start()
+    +close()
+  }
+  class Dependency {
+    +type
+    +lagDays
+  }
+  class BoardColumn {
+    +name
+    +category
+    +wipLimit
+  }
+  class Baseline {
+    +name
+    +createdAt
+  }
+  class Forecast {
+    <<value object>>
+    +expectedDays
+    +optimisticDays
+    +pessimisticDays
+    +warnings
+  }
+  class PlanningEngine {
+    <<service>>
+    +schedule(network, calendar) Schedule
+    +forecast(phaseData) Forecast
+    +progress(phases) Percent
+  }
+  class WorkItemType {
+    <<enumeration>>
+    TASK
+    SUMMARY
+    MILESTONE
+    EPIC
+    STORY
+    BUG
+    AGILE_BLOCK
+  }
+  Project "1" *-- "1..*" Phase
+  Phase <|-- WaterfallPhase
+  Phase <|-- AgilePhase
+  Phase "1" *-- "0..1" Gate
+  Gate "1" *-- "1..*" GateCriterion
+  Phase "1" *-- "0..*" WorkItem
+  AgilePhase "1" *-- "0..*" Sprint
+  AgilePhase "1" --> "1" WorkItem : blok zwinny
+  Sprint "0..1" o-- "0..*" WorkItem
+  WorkItem "0..1" o-- "0..*" WorkItem : podzadania
+  WorkItem "1" <-- "0..*" Dependency : poprzednik
+  WorkItem "1" <-- "0..*" Dependency : następnik
+  WorkItem "0..*" --> "1" BoardColumn
+  WorkItem --> WorkItemType
+  Project "1" *-- "0..*" Baseline
+  AgilePhase ..> Forecast
+  PlanningEngine ..> Forecast
+  PlanningEngine ..> Dependency

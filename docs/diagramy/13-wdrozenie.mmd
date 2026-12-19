@@ -1,0 +1,19 @@
+flowchart LR
+  DEV["Komputer programisty<br/>Visual Studio, internet"]
+  ZIP["HybridPM-1.0.0-serwer.zip<br/>program, .NET, skrypty<br/>+ suma SHA256"]
+  DEV -->|zbuduj-paczke.ps1| ZIP
+  subgraph firma["Sieć firmowa bez internetu i Azure"]
+    PC["Komputery pracowników<br/>tylko przeglądarka"]
+    subgraph srv["Windows Server"]
+      S["Usługa Windows HybridPM<br/>ASP.NET Core, port 8080 lub 8443"]
+      DB[("SQLite<br/>dysk lokalny")]
+      F["Załączniki"]
+      K["Kopie zapasowe<br/>codziennie po 2:00"]
+    end
+    U["Udział plików / backup firmy"]
+  end
+  ZIP -->|pendrive lub udział| S
+  PC -->|HTTP lub HTTPS| S
+  S --> DB & F
+  S --> K
+  K -->|backup firmy| U

@@ -1,0 +1,17 @@
+@model int
+@{
+    Layout = "_Plain";
+    var (title, text) = Model switch
+    {
+        404 => ("Nie znaleziono strony", "Adres jest błędny albo nie masz dostępu do tego projektu."),
+        403 => ("Brak uprawnień", "Twoje konto nie ma dostępu do tej strony."),
+        400 => ("Żądanie odrzucone", "Formularz wygasł. Wróć, odśwież stronę i spróbuj ponownie."),
+        429 => ("Zbyt wiele prób", "Odczekaj minutę i spróbuj ponownie."),
+        413 => ("Za duży plik", "Wysłane dane przekraczają dozwolony rozmiar."),
+        _ => ("Coś poszło nie tak", "Nie udało się wykonać tej operacji. Spróbuj ponownie.")
+    };
+    ViewData["Title"] = title;
+}
+<h1 class="h4">@title</h1>
+<p>@text</p>
+<a class="btn btn-primary" href="/">Przejdź do pulpitu</a>

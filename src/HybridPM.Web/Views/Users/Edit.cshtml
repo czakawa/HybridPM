@@ -1,0 +1,13 @@
+@model UserModel
+@{ var isNew = ViewContext.RouteData.Values["action"]?.ToString() == "Create"; ViewData["Title"] = isNew ? "Nowa osoba" : "Edycja konta"; }
+<h1 class="page-title">@ViewData["Title"]</h1>
+<form method="post" class="panel form-narrow">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+    <div class="mb-3"><label asp-for="DisplayName" class="form-label"></label><input asp-for="DisplayName" class="form-control" /><span asp-validation-for="DisplayName" class="text-danger small"></span></div>
+    <div class="mb-3"><label asp-for="Email" class="form-label"></label><input asp-for="Email" class="form-control" /><span asp-validation-for="Email" class="text-danger small"></span></div>
+    <div class="mb-3"><label asp-for="HoursPerDay" class="form-label"></label><input name="HoursPerDay" id="HoursPerDay" value="@Model.HoursPerDay.Num()" inputmode="decimal" class="form-control" /><span asp-validation-for="HoursPerDay" class="text-danger small"></span></div>
+    <div class="form-check mb-3"><input asp-for="IsAdmin" class="form-check-input" /><label asp-for="IsAdmin" class="form-check-label"></label><div><span asp-validation-for="IsAdmin" class="text-danger small"></span></div></div>
+    <button class="btn btn-primary">@(isNew ? "Utwórz konto i pokaż link" : "Zapisz")</button>
+    <a class="btn btn-link" asp-action="Index" asp-route-id="">Anuluj</a>
+</form>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

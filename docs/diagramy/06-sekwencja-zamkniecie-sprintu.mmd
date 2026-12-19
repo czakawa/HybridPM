@@ -1,0 +1,26 @@
+sequenceDiagram
+  autonumber
+  actor PM as Kierownik projektu
+  participant V as Widok sprintu
+  participant C as SprintsController
+  participant S as SprintService
+  participant P as PlanningService
+  participant E as Silnik planowania
+  participant D as SQLite
+  PM->>V: Zamknij sprint
+  V->>C: POST /Sprints/Close/{id}
+  C->>C: token CSRF i uprawnienia
+  C->>S: CloseAsync(id)
+  S->>D: BEGIN, zapis wykonanych punktów
+  S->>D: niewykonane elementy wracają do backlogu
+  S->>P: zdarzenie SprintClosed (ta sama transakcja)
+  P->>D: pobierz backlog, sprinty i sieć zadań
+  P->>E: Forecast(dane fazy)
+  E-->>P: czas w trzech wariantach
+  P->>E: Schedule(sieć z nowym czasem bloku)
+  E-->>P: terminy, zapasy, ścieżka krytyczna
+  P->>D: zapis terminów
+  S->>D: COMMIT
+  S-->>C: stary i nowy termin projektu
+  C-->>V: przekierowanie do podsumowania
+  V-->>PM: nowa prognoza i odnośnik do Gantta

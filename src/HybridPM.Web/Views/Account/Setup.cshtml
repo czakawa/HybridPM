@@ -1,0 +1,13 @@
+@model SetupModel
+@{ Layout = "_Plain"; ViewData["Title"] = "Pierwsze uruchomienie"; }
+<h1 class="h4">Pierwsze uruchomienie</h1>
+<p class="text-secondary">Załóż konto administratora. Pozostałe osoby dodasz później w menu „Konta i kalendarz”.</p>
+<form method="post">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+    <div class="mb-3"><label asp-for="DisplayName" class="form-label"></label><input asp-for="DisplayName" class="form-control" autocomplete="name" autofocus /><span asp-validation-for="DisplayName" class="text-danger small"></span></div>
+    <div class="mb-3"><label asp-for="Email" class="form-label"></label><input asp-for="Email" class="form-control" autocomplete="username" /><span asp-validation-for="Email" class="text-danger small"></span></div>
+    <partial name="_NewPassword" />
+    <div class="form-check mb-3"><input asp-for="WithDemo" class="form-check-input" /><label asp-for="WithDemo" class="form-check-label"></label></div>
+    <button class="btn btn-primary w-100">Utwórz konto</button>
+</form>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

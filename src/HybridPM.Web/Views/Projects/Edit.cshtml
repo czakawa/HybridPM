@@ -1,0 +1,9 @@
+@model ProjectModel
+@{ ViewData["Title"] = "Dane projektu"; }
+<h1 class="page-title">Dane projektu</h1>
+<form method="post">
+    <div class="panel"><partial name="_Fields" /></div>
+    <button class="btn btn-primary">Zapisz</button>
+    <a class="btn btn-link" asp-action="Details">Anuluj</a>
+</form>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

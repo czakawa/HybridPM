@@ -1,0 +1,22 @@
+flowchart TB
+  S((●)) --> A[Utwórz projekt z szablonu]
+  A --> B[Zdefiniuj fazy i wybierz tryb każdej z nich]
+  B --> C[Zbuduj harmonogram i zapisz plan bazowy]
+  C --> D{Tryb bieżącej fazy?}
+  D -->|kaskadowy| E[Realizuj zadania według harmonogramu]
+  E --> E2[Aktualizuj postęp zadań]
+  E2 --> E3{Wszystkie zadania zakończone?}
+  E3 -->|nie| E
+  D -->|zwinny| F[Zaplanuj sprint z backlogu]
+  F --> F2[Realizuj sprint na tablicy]
+  F2 --> F3[Zamknij sprint]
+  F3 --> F4[System przelicza prędkość, prognozę i terminy]
+  F4 --> F5{Backlog fazy wykonany<br/>lub zakres zamknięty?}
+  F5 -->|nie| F
+  E3 -->|tak| G[Przegląd bramki fazy]
+  F5 -->|tak| G
+  G --> H{Decyzja}
+  H -->|odrzucona| I[Uzupełnij braki] --> D
+  H -->|przyjęta lub warunkowa| J{Jest następna faza?}
+  J -->|tak| D
+  J -->|nie| K[Zamknij i zarchiwizuj projekt] --> Z((◉))

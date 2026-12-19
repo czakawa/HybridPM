@@ -1,0 +1,90 @@
+@model BoardPage
+@{
+    var nav = (ProjectNav)ViewData["Nav"]!;
+    ViewData["Title"] = "Tablica";
+    var g = Model.Graph;
+    var phase = Model.Phase;
+    var canAdd = phase is not null && phase.Status != PhaseStatus.Completed && (phase.Mode == PhaseMode.Agile ? nav.CanOwnBacklog && Model.Sprint is not null : nav.CanManage);
+    var filtered = !string.IsNullOrEmpty(Model.Query) || Model.UserId is not null;
+}
+<div class="page-head">
+    <div><h1 class="page-title">Tablica</h1>
+        @if (Model.Sprint is { } sp) { <p class="page-sub">Sprint @sp.Number, do @sp.EndDate.Pl()@(string.IsNullOrEmpty(sp.Goal) ? "" : $" · {sp.Goal}")</p> }</div>
+    <form class="filters" method="get" role="search">
+        <select name="phaseId" class="form-select form-select-sm" data-autosubmit aria-label="Faza">@foreach (var ph in g.Phases) { <option value="@ph.Id" selected="@(ph.Id == phase?.Id)">@ph.Name (@Names.Of(ph.Mode).ToLower())</option> }</select>
+        <select name="userId" class="form-select form-select-sm" data-autosubmit aria-label="Osoba"><option value="">Wszyscy</option>@foreach (var m in Model.Members) { <option value="@m.UserId" selected="@(m.UserId == Model.UserId)">@m.User.DisplayName</option> }</select>
+        <input type="search" name="q" value="@Model.Query" class="form-control form-control-sm" placeholder="Tytuł, numer lub etykieta" aria-label="Szukaj" />
+        @if (nav.CanManage) { <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" data-bs-toggle="modal" data-bs-target="#columns-modal">Kolumny</button> }
+    </form>
+</div>
+@if (phase is null) { <div class="panel empty"><p class="mb-0">Projekt nie ma jeszcze faz. Dodaj je na stronie przeglądu.</p></div> }
+else if (phase.Mode == PhaseMode.Agile && Model.Sprint is null)
+{
+    <div class="panel empty"><h2 class="h5">W tej fazie nie trwa żaden sprint</h2><p>Zaplanuj sprint z backlogu, a jego karty pojawią się tutaj.</p><a class="btn btn-primary" asp-controller="Sprints" asp-action="Index" asp-route-id="@g.Project.Id" asp-route-phaseId="@phase.Id">Przejdź do backlogu</a></div>
+}
+else
+{
+    if (phase.Status == PhaseStatus.Planned) { <div class="alert alert-info">Faza jeszcze się nie rozpoczęła. Karty można przesuwać po jej rozpoczęciu na stronie przeglądu.</div> }
+    <div class="board" id="board" data-project="@g.Project.Id" data-move="@(nav.CanContribute && (phase.Status == PhaseStatus.Active || phase.Gate?.Decision == GateDecision.Conditional) && !filtered ? "true" : "false")">
+        @foreach (var column in g.Columns)
+        {
+            var cards = Model.Cards.Where(c => c.ColumnId == column.Id).ToList();
+            var over = column.WipLimit is { } w && cards.Count >= w;
+            <section class="board-col" aria-label="@column.Name">
+                <header><h2>@column.Name</h2><span class="count @(over ? "full" : "")" title="@(column.WipLimit is null ? "Liczba kart" : "Liczba kart i limit pracy w toku")">@cards.Count@(column.WipLimit is { } l ? $"/{l}" : "")</span></header>
+                <div class="board-cards" data-column="@column.Id">
+                    @foreach (var c in cards)
+                    {
+                        <article class="card-item @Display.Css(phase.Mode)" data-id="@c.Id" data-version="@c.Version" data-card="@c.Id" tabindex="0" role="button">
+                            @if (c.Labels.Count > 0) { <div class="labels">@foreach (var lb in c.Labels) { <span class="label" data-hue="@(lb.Label.Name.Sum(x => x) % 8)">@lb.Label.Name</span> }</div> }
+                            @if (c.ParentId is { } pid && Model.EpicNames.TryGetValue(pid, out var epic)) { <div class="epic">@epic</div> }
+                            <div class="card-title-text">@c.Title</div>
+                            <footer>
+                                <span class="nr"><i class="bi @Display.Icon(c.Type)" title="@Names.Of(c.Type)"></i> @g.Project.Code-@c.Number</span>
+                                @if (c.Priority >= Priority.High) { <span class="text-@Display.Css(c.Priority)" title="Priorytet: @Names.Of(c.Priority).ToLower()"><i class="bi bi-chevron-double-up"></i></span> }
+                                @if (c.IsCritical && c.IsWaterfall) { <span class="text-danger" title="Na ścieżce krytycznej"><i class="bi bi-exclamation-diamond"></i></span> }
+                                @if (c.Checklist.Count > 0) { <span title="Checklista"><i class="bi bi-check2-square"></i> @c.Checklist.Count(x => x.IsDone)/@c.Checklist.Count</span> }
+                                @if (c.Comments.Count > 0) { <span title="Komentarze"><i class="bi bi-chat"></i> @c.Comments.Count</span> }
+                                @if ((c.DueDate ?? (c.IsWaterfall ? c.PlannedFinish : null)) is { } due) { <span class="@(due < g.Project.Today && column.Category != ColumnCategory.Done ? "text-danger fw-semibold" : "")" title="Termin"><i class="bi bi-clock"></i> @due.ToString("dd.MM")</span> }
+                                <span class="flex-fill"></span>
+                                @if (c.StoryPoints is { } pts) { <span class="points" title="Punkty">@pts</span> }
+                                @foreach (var a in c.Assignments.Take(3)) { <span class="avatar sm" title="@a.User.DisplayName">@a.User.Initials</span> }
+                            </footer>
+                        </article>
+                    }
+                </div>
+                @if (canAdd && column.Category == ColumnCategory.Todo)
+                {
+                    <form class="quick-add" asp-action="QuickAdd" asp-route-id="@g.Project.Id" method="post" data-ajax data-refresh="#board">
+                        <input type="hidden" name="phaseId" value="@phase.Id" /><input type="hidden" name="columnId" value="@column.Id" /><input type="hidden" name="sprintId" value="@Model.Sprint?.Id" />
+                        <input name="title" class="form-control form-control-sm" placeholder="+ Dodaj kartę i naciśnij Enter" maxlength="250" required aria-label="Tytuł nowej karty" />
+                    </form>
+                }
+            </section>
+        }
+    </div>
+    if (filtered) { <p class="text-secondary small mt-2">Przy włączonym filtrze kart nie można przeciągać. Stan zmienisz w oknie karty.</p> }
+}
+@if (nav.CanManage)
+{
+    <div class="modal fade" id="columns-modal" tabindex="-1" aria-label="Kolumny tablicy"><div class="modal-dialog modal-lg"><div class="modal-content">
+        <div class="modal-header"><h2 class="modal-title h5">Kolumny tablicy</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button></div>
+        <div class="modal-body">
+            <p class="text-secondary">Kategoria decyduje, co dzieje się z zadaniem: „Gotowe” ustawia postęp 100% i rzeczywisty koniec.</p>
+            @foreach (var c in g.Columns.Append(null))
+            {
+                <div class="column-edit">
+                    <form asp-action="SaveColumn" asp-route-id="@g.Project.Id" method="post">
+                        <input type="hidden" name="columnId" value="@c?.Id" />
+                        <input name="name" value="@c?.Name" class="form-control form-control-sm" placeholder="Nowa kolumna" required maxlength="60" aria-label="Nazwa kolumny" />
+                        <select name="category" class="form-select form-select-sm" aria-label="Kategoria">@foreach (var k in Enum.GetValues<ColumnCategory>()) { <option value="@k" selected="@(k == (c?.Category ?? ColumnCategory.Doing))">@Names.Of(k)</option> }</select>
+                        <input type="number" min="1" name="wipLimit" value="@c?.WipLimit" class="form-control form-control-sm num" placeholder="Limit" aria-label="Limit pracy w toku" />
+                        <button class="btn btn-sm btn-outline-primary">@(c is null ? "Dodaj" : "Zapisz")</button>
+                    </form>
+                    @if (c is not null) { <form asp-action="DeleteColumn" asp-route-id="@g.Project.Id" method="post" data-confirm="Usunąć kolumnę „@c.Name”?"><input type="hidden" name="columnId" value="@c.Id" /><button class="btn btn-sm btn-outline-danger" aria-label="Usuń kolumnę @c.Name"><i class="bi bi-trash"></i></button></form> }
+                </div>
+            }
+        </div>
+    </div></div></div>
+}
+@section Scripts { <script src="~/lib/sortablejs/Sortable.min.js"></script><script src="~/js/board.js" asp-append-version="true"></script> }

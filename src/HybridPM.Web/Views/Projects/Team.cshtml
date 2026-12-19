@@ -1,0 +1,50 @@
+@model TeamPage
+@{ var nav = (ProjectNav)ViewData["Nav"]!; ViewData["Title"] = "Zespół"; }
+<h1 class="page-title">Zespół</h1>
+<div class="panel p-0 table-responsive">
+    <table class="table align-middle mb-0">
+        <thead><tr><th>Osoba</th><th>Rola</th>@foreach (var ph in Model.AgilePhases) { <th>@ph.Name (% etatu)</th> }<th></th></tr></thead>
+        <tbody>
+        @foreach (var m in Model.Members)
+        {
+            <tr>
+                <td><span class="avatar">@m.User.Initials</span> @m.User.DisplayName</td>
+                <td>
+                    @if (nav.CanManage)
+                    {
+                        <form asp-action="SetMember" asp-route-id="@Model.Project.Id" method="post"><input type="hidden" name="userId" value="@m.UserId" />
+                            <select name="role" class="form-select form-select-sm w-auto" data-autosubmit aria-label="Rola: @m.User.DisplayName">@foreach (var r in Enum.GetValues<ProjectRole>()) { <option value="@r" selected="@(r == m.Role)">@Names.Of(r)</option> }</select></form>
+                    }
+                    else { @Names.Of(m.Role) }
+                </td>
+                @foreach (var ph in Model.AgilePhases)
+                {
+                    var percent = Model.Allocations.FirstOrDefault(a => a.PhaseId == ph.Id && a.UserId == m.UserId)?.Percent ?? 0;
+                    <td>
+                        @if (nav.CanManage)
+                        {
+                            <form asp-action="Allocate" asp-route-id="@Model.Project.Id" method="post"><input type="hidden" name="phaseId" value="@ph.Id" /><input type="hidden" name="userId" value="@m.UserId" />
+                                <input type="number" name="percent" min="0" max="100" value="@percent" class="form-control form-control-sm num" data-autosubmit aria-label="Procent etatu w fazie @ph.Name: @m.User.DisplayName" /></form>
+                        }
+                        else { @percent }
+                    </td>
+                }
+                <td class="text-end">@if (nav.CanManage) { <form asp-action="RemoveMember" asp-route-id="@Model.Project.Id" method="post" data-confirm="Usunąć z zespołu: @m.User.DisplayName?"><input type="hidden" name="userId" value="@m.UserId" /><button class="btn btn-sm btn-outline-danger">Usuń</button></form> }</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>
+@if (nav.CanManage)
+{
+    <h2 class="section-title">Dodaj osobę</h2>
+    if (Model.Candidates.Count == 0) { <p class="text-secondary">Wszystkie aktywne konta są już w zespole. Nowe konto zakłada administrator.</p> }
+    else
+    {
+        <form asp-action="SetMember" asp-route-id="@Model.Project.Id" method="post" class="panel row g-2 align-items-end mx-0">
+            <div class="col-auto"><label class="form-label" for="userId">Osoba</label><select id="userId" name="userId" class="form-select">@foreach (var u in Model.Candidates) { <option value="@u.Id">@u.DisplayName</option> }</select></div>
+            <div class="col-auto"><label class="form-label" for="role">Rola</label><select id="role" name="role" class="form-select">@foreach (var r in Enum.GetValues<ProjectRole>()) { <option value="@r" selected="@(r == ProjectRole.Member)">@Names.Of(r)</option> }</select></div>
+            <div class="col-auto"><button class="btn btn-primary">Dodaj</button></div>
+        </form>
+    }
+}

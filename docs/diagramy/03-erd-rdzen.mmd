@@ -1,0 +1,123 @@
+erDiagram
+  project ||--|{ phase : "składa się z"
+  phase ||--o| gate : "kończy się"
+  gate ||--|{ gate_criterion : sprawdza
+  phase ||--o{ work_item : zawiera
+  phase ||--o{ sprint : "dzieli się na (tylko AGILE)"
+  work_item |o--o{ work_item : "nadrzędny"
+  sprint |o--o{ work_item : planuje
+  project ||--|{ board_column : "ma kolumny"
+  board_column ||--o{ work_item : "stan"
+  work_item ||--o{ dependency : poprzednik
+  work_item ||--o{ dependency : następnik
+  work_item ||--o{ item_transition : "historia stanów"
+  project ||--o{ baseline : zapisuje
+  baseline ||--|{ baseline_item : zawiera
+  work_item ||--o{ baseline_item : "stan z dnia"
+
+  project {
+    uuid id PK
+    text code UK
+    text name
+    date start_date
+    date deadline
+    date status_date "data stanu"
+    enum status
+    enum priority
+    numeric budget "opcjonalny"
+    date expected_finish "wyliczany"
+    date optimistic_finish "wyliczany"
+    date pessimistic_finish "wyliczany"
+  }
+  phase {
+    uuid id PK
+    uuid project_id FK
+    int position
+    text name
+    enum mode "WATERFALL lub AGILE"
+    enum status
+    numeric planned_effort_h "waga fazy"
+    int sprint_length_days "AGILE"
+    numeric initial_velocity "AGILE"
+    int velocity_window "AGILE"
+  }
+  gate {
+    uuid id PK
+    uuid phase_id FK,UK
+    bool blocking
+    enum decision
+    uuid decided_by FK
+    timestamptz decided_at
+    text justification
+  }
+  work_item {
+    uuid id PK
+    uuid project_id FK
+    uuid phase_id FK
+    uuid parent_id FK
+    uuid column_id FK
+    uuid sprint_id FK
+    int number "unikalny w projekcie"
+    enum type
+    text title
+    enum priority
+    int duration_days "kaskada"
+    date constraint_date "kaskada"
+    numeric estimate_h "kaskada"
+    int percent_complete "kaskada"
+    date planned_start
+    date planned_finish
+    date actual_start
+    date actual_finish
+    numeric story_points "zwinnie"
+    int position
+    int total_float "wyliczany"
+    bool is_critical "wyliczany"
+    int version
+  }
+  sprint {
+    uuid id PK
+    uuid phase_id FK
+    int number
+    text goal
+    date start_date
+    date end_date
+    enum status
+    numeric committed_points
+    numeric completed_points
+  }
+  dependency {
+    uuid id PK
+    uuid predecessor_id FK
+    uuid successor_id FK
+    enum type "FS SS FF SF"
+    int lag_days
+  }
+  board_column {
+    uuid id PK
+    uuid project_id FK
+    text name
+    enum category "TODO DOING DONE"
+    int wip_limit
+    int position
+  }
+  item_transition {
+    uuid id PK
+    uuid work_item_id FK
+    uuid from_column_id FK
+    uuid to_column_id FK
+    timestamptz at
+    uuid actor_id FK
+  }
+  baseline {
+    uuid id PK
+    uuid project_id FK
+    text name
+    timestamptz created_at
+  }
+  baseline_item {
+    uuid baseline_id FK
+    uuid work_item_id FK
+    date start_date
+    date finish_date
+  }

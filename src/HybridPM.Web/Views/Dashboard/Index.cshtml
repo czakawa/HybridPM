@@ -1,0 +1,58 @@
+@model Dashboard
+@{
+    ViewData["Title"] = "Pulpit";
+    var active = Model.Projects.Where(p => p.Project.Status == ProjectStatus.Active).ToList();
+    var total = Model.ItemsByState.Values.Sum();
+    async Task List(string title, List<DashboardItem> items, string empty)
+    {
+        <section class="panel">
+            <h2 class="panel-title">@title</h2>
+            @if (items.Count == 0) { <p class="text-secondary mb-0">@empty</p> }
+            @foreach (var d in items)
+            {
+                <a class="item-row" href="#" data-card="@d.Item.Id">
+                    <i class="bi @Display.Icon(d.Item.Type)" title="@Names.Of(d.Item.Type)"></i>
+                    <span class="item-main">@d.Item.Title<small>@d.ProjectCode-@d.Item.Number · @d.ProjectName</small></span>
+                    <span class="item-due @(d.DaysLeft < 0 ? "text-danger" : "")">@d.Due.Pl()<small>@(d.DaysLeft == 0 ? "dzisiaj" : d.DaysLeft < 0 ? $"{Display.Count(-d.DaysLeft, "dzień", "dni", "dni")} po terminie" : $"za {Display.Count(d.DaysLeft, "dzień", "dni", "dni")}")</small></span>
+                </a>
+            }
+        </section>
+        await Task.CompletedTask;
+    }
+}
+<div class="page-head"><h1 class="page-title">Pulpit</h1><a class="btn btn-primary" asp-controller="Projects" asp-action="Create"><i class="bi bi-plus-lg"></i> Nowy projekt</a></div>
+@if (Model.Projects.Count == 0)
+{
+    <div class="panel empty">
+        <h2 class="h5">Nie masz jeszcze projektów</h2>
+        <p>Utwórz własny projekt albo obejrzyj gotowy przykład, w którym tempo sprintów przesuwa termin wdrożenia.</p>
+        <a class="btn btn-primary" asp-controller="Projects" asp-action="Create">Utwórz projekt</a>
+        <form asp-controller="Projects" asp-action="CreateDemo" method="post" class="d-inline"><button class="btn btn-outline-primary">Dodaj projekt pokazowy</button></form>
+    </div>
+}
+else
+{
+    <div class="stats">
+        <div class="stat"><span>Aktywne projekty</span><strong>@active.Count</strong></div>
+        <div class="stat"><span>Zagrożone</span><strong class="@(active.Any(p => p.Health != Health.Good) ? "text-danger" : "")">@active.Count(p => p.Health != Health.Good)</strong></div>
+        <div class="stat"><span>Po terminie</span><strong class="@(active.Sum(p => p.OverdueItems) > 0 ? "text-danger" : "")">@active.Sum(p => p.OverdueItems)</strong></div>
+        <div class="stat stat-wide">
+            <span>Elementy pracy według stanu</span>
+            <div class="state-bar" role="img" aria-label="@string.Join(", ", Enum.GetValues<ColumnCategory>().Select(c => $"{Names.Of(c)}: {Model.ItemsByState.GetValueOrDefault(c)}"))">
+                @foreach (var c in Enum.GetValues<ColumnCategory>())
+                {
+                    var n = Model.ItemsByState.GetValueOrDefault(c);
+                    if (n > 0) { <i class="state-@c.ToString().ToLower()" style="flex:@n"></i> }
+                }
+            </div>
+            <div class="state-legend">@foreach (var c in Enum.GetValues<ColumnCategory>()) { <span><i class="state-@c.ToString().ToLower()"></i>@Names.Of(c): @Model.ItemsByState.GetValueOrDefault(c)</span> }</div>
+        </div>
+    </div>
+    <h2 class="section-title">Projekty</h2>
+    <partial name="/Views/Projects/_Table.cshtml" model="active" />
+    <div class="columns">
+        @{ await List("Moje zadania", Model.Mine, "Nie masz przydzielonych zadań z terminem."); }
+        @{ await List("Po terminie", Model.Overdue, "Nic nie jest po terminie."); }
+        @{ await List("Najbliższe 14 dni", Model.Upcoming, "Brak terminów w najbliższych 14 dniach."); }
+    </div>
+}

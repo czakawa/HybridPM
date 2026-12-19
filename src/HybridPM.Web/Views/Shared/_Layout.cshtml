@@ -1,0 +1,68 @@
+@inject ICurrentUser Me
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@{
+    var nav = ViewData["Nav"] as ProjectNav;
+    var tab = ViewData["Tab"] as string;
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+    string On(string name) => nav is null && controller == name ? "active" : "";
+    string TabOn(string name) => tab == name ? "active" : "";
+}
+<!DOCTYPE html>
+<html lang="pl" data-bs-theme="light">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="csrf" content="@Antiforgery.GetAndStoreTokens(Context).RequestToken" />
+    <title>@ViewData["Title"] · HybridPM</title>
+    <script src="~/js/theme.js" asp-append-version="true"></script>
+    <link rel="icon" href="~/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="~/lib/bootstrap/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/lib/icons/bootstrap-icons.min.css" />
+    @await RenderSectionAsync("Styles", required: false)
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <div class="app">
+        <nav class="side" id="side" aria-label="Menu główne">
+            <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>HybridPM</a>
+            <a class="side-link @On("Dashboard")" href="/"><i class="bi bi-grid-1x2"></i>Pulpit</a>
+            <a class="side-link @On("Projects")" asp-controller="Projects" asp-action="Index" asp-route-id=""><i class="bi bi-folder2"></i>Projekty</a>
+            <a class="side-link @On("Resources")" asp-controller="Resources" asp-action="Index" asp-route-id=""><i class="bi bi-bar-chart-steps"></i>Obciążenie</a>
+            <a class="side-link @On("Notifications")" asp-controller="Notifications" asp-action="Index" asp-route-id=""><i class="bi bi-bell"></i>Powiadomienia @await Component.InvokeAsync("NotificationBadge")</a>
+            @if (Me.IsAdmin)
+            {
+                <a class="side-link @On("Users")" asp-controller="Users" asp-action="Index" asp-route-id=""><i class="bi bi-people"></i>Konta i kalendarz</a>
+            }
+            @if (nav is not null)
+            {
+                <div class="side-project">
+                    <span class="side-code">@nav.Code</span>
+                    <strong>@nav.Name</strong>
+                </div>
+                <a class="side-link @TabOn("overview")" asp-controller="Projects" asp-action="Details" asp-route-id="@nav.Id"><i class="bi bi-signpost-split"></i>Przegląd</a>
+                <a class="side-link @TabOn("schedule")" asp-controller="Schedule" asp-action="Index" asp-route-id="@nav.Id"><i class="bi bi-calendar3-range"></i>Harmonogram</a>
+                <a class="side-link @TabOn("board")" asp-controller="Board" asp-action="Index" asp-route-id="@nav.Id"><i class="bi bi-kanban"></i>Tablica</a>
+                <a class="side-link @TabOn("sprints")" asp-controller="Sprints" asp-action="Index" asp-route-id="@nav.Id"><i class="bi bi-arrow-repeat"></i>Backlog i sprinty</a>
+                <a class="side-link @TabOn("team")" asp-controller="Projects" asp-action="Team" asp-route-id="@nav.Id"><i class="bi bi-person-lines-fill"></i>Zespół</a>
+                <a class="side-link @TabOn("history")" asp-controller="Projects" asp-action="History" asp-route-id="@nav.Id"><i class="bi bi-clock-history"></i>Historia</a>
+            }
+            <div class="side-foot">
+                <button type="button" class="side-link" data-theme-toggle><i class="bi bi-circle-half"></i>Zmień motyw</button>
+                <a class="side-link" asp-controller="Account" asp-action="Password" asp-route-id=""><i class="bi bi-key"></i>Moje konto</a>
+                <form asp-controller="Account" asp-action="Logout" asp-route-id="" method="post"><button class="side-link"><i class="bi bi-box-arrow-right"></i>Wyloguj</button></form>
+                <div class="side-user">@Me.Name</div>
+            </div>
+        </nav>
+        <main class="main">
+            <button type="button" class="btn btn-outline-secondary side-toggle" data-side-toggle aria-label="Pokaż menu"><i class="bi bi-list"></i></button>
+            @RenderBody()
+        </main>
+    </div>
+    <div class="modal fade" id="card-modal" tabindex="-1" aria-label="Karta"><div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content" id="card-content"></div></div></div>
+    <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toasts" aria-live="polite" data-message="@TempData["Message"]" data-error="@TempData["Error"]"></div>
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

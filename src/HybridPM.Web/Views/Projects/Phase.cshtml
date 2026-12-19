@@ -1,0 +1,30 @@
+@model PhaseModel
+@{ ViewData["Title"] = Model.Id is null ? "Nowa faza" : "Ustawienia fazy"; }
+<h1 class="page-title">@ViewData["Title"]</h1>
+<form asp-action="SavePhase" asp-route-id="" method="post" class="panel form-medium" data-phase-form>
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+    <input type="hidden" asp-for="Id" /><input type="hidden" asp-for="ProjectId" /><input type="hidden" asp-for="CanChangeMode" />
+    <div class="mb-3"><label asp-for="Name" class="form-label"></label><input asp-for="Name" class="form-control" /><span asp-validation-for="Name" class="text-danger small"></span></div>
+    <fieldset class="mb-3">
+        <legend class="form-label">Metodyka</legend>
+        <div class="templates two">
+            <label class="template"><input type="radio" name="Mode" value="Waterfall" checked="@(Model.Mode == PhaseMode.Waterfall)" disabled="@(!Model.CanChangeMode)" /><span class="template-strip" aria-hidden="true"><i class="waterfall"></i></span><strong>Kaskadowa</strong><span>Zadania z czasem trwania i zależnościami.</span></label>
+            <label class="template"><input type="radio" name="Mode" value="Agile" checked="@(Model.Mode == PhaseMode.Agile)" disabled="@(!Model.CanChangeMode)" /><span class="template-strip" aria-hidden="true"><i class="agile"></i></span><strong>Zwinna</strong><span>Backlog z punktami i sprinty.</span></label>
+        </div>
+        @if (!Model.CanChangeMode) { <input type="hidden" name="Mode" value="@Model.Mode" /><div class="form-text">Metodyki rozpoczętej fazy nie można zmienić.</div> }
+    </fieldset>
+    <div class="mb-3"><label asp-for="PlannedEffort" class="form-label"></label><input name="PlannedEffort" id="PlannedEffort" value="@Model.PlannedEffort.Num()" inputmode="decimal" class="form-control" /><div class="form-text">Waga fazy w postępie całego projektu.</div><span asp-validation-for="PlannedEffort" class="text-danger small"></span></div>
+    <div class="row g-3 mb-3" data-agile-only>
+        <div class="col-md-4"><label asp-for="SprintLengthDays" class="form-label"></label><input asp-for="SprintLengthDays" class="form-control" /><span asp-validation-for="SprintLengthDays" class="text-danger small"></span></div>
+        <div class="col-md-4"><label asp-for="InitialVelocity" class="form-label"></label><input name="InitialVelocity" id="InitialVelocity" value="@Model.InitialVelocity.Num()" inputmode="decimal" class="form-control" /><span asp-validation-for="InitialVelocity" class="text-danger small"></span></div>
+        <div class="col-md-4"><label asp-for="VelocityWindow" class="form-label"></label><input asp-for="VelocityWindow" class="form-control" /><span asp-validation-for="VelocityWindow" class="text-danger small"></span></div>
+    </div>
+    <div class="form-check mb-2"><input asp-for="HasGate" class="form-check-input" /><label asp-for="HasGate" class="form-check-label"></label></div>
+    <div data-gate-only>
+        <div class="form-check mb-3"><input asp-for="GateIsBlocking" class="form-check-input" /><label asp-for="GateIsBlocking" class="form-check-label"></label></div>
+        <div class="mb-3"><label asp-for="Criteria" class="form-label"></label><textarea asp-for="Criteria" class="form-control" rows="4"></textarea></div>
+    </div>
+    <button class="btn btn-primary">Zapisz fazę</button>
+    <a class="btn btn-link" asp-action="Details" asp-route-id="@Model.ProjectId">Anuluj</a>
+</form>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

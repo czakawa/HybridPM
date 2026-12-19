@@ -1,0 +1,149 @@
+@model ProjectPage
+@{
+    var nav = (ProjectNav)ViewData["Nav"]!;
+    var g = Model.Graph;
+    var p = g.Project;
+    var s = Model.Summary;
+    ViewData["Title"] = p.Name;
+    var dated = g.Phases.Select(x => (Phase: x, Dates: g.Dates(x))).ToList();
+}
+<div class="page-head">
+    <div>
+        <h1 class="page-title">@p.Name</h1>
+        <p class="page-sub"><span class="approach approach-@s.Approach.ToString().ToLower()">@Names.Of(s.Approach)</span> @Names.Of(p.Status) · priorytet @Names.Of(p.Priority).ToLower()@(p.StatusDate is not null ? $" · stan na {p.StatusDate.Pl()}" : "")</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a class="btn btn-outline-secondary" asp-action="Export" asp-route-id="@p.Id"><i class="bi bi-download"></i> CSV</a>
+        @if (nav.CanManage) { <a class="btn btn-outline-secondary" asp-action="Edit" asp-route-id="@p.Id">Dane projektu</a> }
+        @if (nav.Role == ProjectRole.Manager)
+        {
+            <div class="dropdown">
+                <button class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">Status</button>
+                <div class="dropdown-menu dropdown-menu-end">
+                    @foreach (var st in Enum.GetValues<ProjectStatus>().Where(x => x != p.Status))
+                    {
+                        <form asp-action="SetStatus" asp-route-id="@p.Id" method="post"><input type="hidden" name="status" value="@st" /><button class="dropdown-item">@Names.Of(st)</button></form>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</div>
+@if (!string.IsNullOrEmpty(p.Description)) { <p class="lead-text">@p.Description</p> }
+
+<section class="panel forecast forecast-@Display.Css(s.Health)">
+    <div class="forecast-main"><span>Oczekiwany koniec</span><strong>@p.ExpectedFinish.Pl()</strong><span class="health health-@Display.Css(s.Health)">@s.HealthReason</span></div>
+    <dl>
+        <div><dt>Optymistycznie</dt><dd>@p.OptimisticFinish.Pl()</dd></div>
+        <div><dt>Pesymistycznie</dt><dd>@p.PessimisticFinish.Pl()</dd></div>
+        <div><dt>Plan bazowy</dt><dd>@s.BaselineFinish.Pl() @if (s.DelayDays != 0) { <small class="@(s.DelayDays > 0 ? "text-danger" : "text-success")">@(s.DelayDays > 0 ? "+" : "")@s.DelayDays dni</small> }</dd></div>
+        <div><dt>Termin</dt><dd>@p.Deadline.Pl()</dd></div>
+        <div><dt>Postęp</dt><dd>@Display.Percent(s.Progress)</dd></div>
+        @if (p.Budget is { } budget) { <div><dt>Budżet</dt><dd>@budget.ToString("N2") zł</dd></div> }
+    </dl>
+</section>
+@foreach (var f in Model.Forecasts.Where(f => f.Warning is not null && f.Phase.Status != PhaseStatus.Completed)) { <div class="alert alert-warning">@f.Phase.Name: @f.Warning</div> }
+
+<div class="page-head"><h2 class="section-title">Przebieg projektu</h2>@if (nav.CanManage) { <a class="btn btn-sm btn-outline-primary" asp-action="AddPhase" asp-route-id="@p.Id"><i class="bi bi-plus-lg"></i> Dodaj fazę</a> }</div>
+@if (g.Phases.Count == 0) { <div class="panel empty"><p class="mb-0">Projekt nie ma jeszcze faz. Dodaj pierwszą i wybierz dla niej metodykę.</p></div> }
+<div class="phases">
+    @foreach (var (phase, dates) in dated)
+    {
+        var f = Model.Forecasts.FirstOrDefault(x => x.Phase.Id == phase.Id);
+        var criteria = phase.Gate is null ? [] : Model.Criteria.GetValueOrDefault(phase.Gate.Id) ?? [];
+        var blocking = g.Phases.FirstOrDefault(x => x.Position < phase.Position && x.Gate is { IsBlocking: true, IsPassed: false });
+        var openSprint = phase.Sprints.FirstOrDefault(x => x.Status == SprintStatus.Active);
+        <article class="phase @Display.Css(phase.Mode)">
+            <header>
+                <div><span class="phase-mode">@Names.Of(phase.Mode)</span><h3>@phase.Name</h3></div>
+                <span class="badge @Display.Css(phase.Status)">@Names.Of(phase.Status)</span>
+            </header>
+            <p class="phase-dates">@(dates is { } d ? $"{d.Start.Pl()} – {d.Finish.Pl()}" : "Brak zadań")</p>
+            <div class="meter"><i style="width:@Display.Percent(g.Progress(phase))"></i></div>
+            <p class="small mb-2">@Display.Percent(g.Progress(phase)) · waga @phase.PlannedEffort.Num() h</p>
+            @if (f is not null)
+            {
+                <dl class="phase-facts">
+                    <div><dt>Pozostało</dt><dd>@f.RemainingPoints z @f.TotalPoints pkt</dd></div>
+                    <div><dt>Prędkość</dt><dd>@f.Forecast.Velocity.Num() pkt na sprint</dd></div>
+                    @if (phase.Status != PhaseStatus.Completed) { <div><dt>Prognoza</dt><dd>@(f.TotalPoints > 0 && f.Forecast.ExpectedSprints is { } n ? Display.Count(n, "sprint", "sprinty", "sprintów") : "brak")@(f.Forecast.PessimisticSprints is { } w && w != f.Forecast.ExpectedSprints ? $" (do {w})" : "")</dd></div> }
+                </dl>
+            }
+            else
+            {
+                var leaves = g.Leaves(phase.Id).Where(i => i.Type == WorkItemType.Task).ToList();
+                <dl class="phase-facts">
+                    <div><dt>Zadania</dt><dd>@leaves.Count(g.IsDone) z @leaves.Count</dd></div>
+                    <div><dt>Krytyczne</dt><dd>@leaves.Count(i => i.IsCritical)</dd></div>
+                </dl>
+            }
+            @if (phase.Gate is { } gate)
+            {
+                <div class="gate gate-@gate.Decision.ToString().ToLower()">
+                    <strong><i class="bi bi-diamond-half"></i> Bramka: @Names.Of(gate.Decision).ToLower()</strong>
+                    @if (phase.Status == PhaseStatus.Review && nav.CanManage)
+                    {
+                        <form asp-action="Decide" asp-route-id="@phase.Id" method="post">
+                            <input type="hidden" name="projectId" value="@p.Id" />
+                            @foreach (var c in criteria) { <div class="form-check"><input class="form-check-input" type="checkbox" name="met" value="@c.Id" id="c-@c.Id" checked="@c.IsMet" /><label class="form-check-label" for="c-@c.Id">@c.Text</label></div> }
+                            <label class="form-label mt-2" for="j-@phase.Id">Uzasadnienie</label>
+                            <textarea class="form-control form-control-sm mb-2" name="justification" id="j-@phase.Id" rows="2" placeholder="Wymagane przy przyjęciu warunkowym i odrzuceniu"></textarea>
+                            <div class="d-flex flex-wrap gap-1">
+                                <button class="btn btn-sm btn-success" name="decision" value="Accepted">Przyjmij</button>
+                                <button class="btn btn-sm btn-outline-secondary" name="decision" value="Conditional">Przyjmij warunkowo</button>
+                                <button class="btn btn-sm btn-outline-danger" name="decision" value="Rejected">Odrzuć</button>
+                            </div>
+                        </form>
+                    }
+                    else
+                    {
+                        <ul>@foreach (var c in criteria) { <li class="@(c.IsMet ? "met" : "")"><i class="bi @(c.IsMet ? "bi-check-circle-fill" : "bi-circle")"></i> @c.Text</li> }</ul>
+                        @if (!string.IsNullOrEmpty(gate.Justification)) { <p class="small mb-0">@gate.Justification</p> }
+                    }
+                </div>
+            }
+            @if (nav.CanManage)
+            {
+                <footer>
+                    @if (phase.Status == PhaseStatus.Planned && blocking is null)
+                    {
+                        <form asp-action="StartPhase" asp-route-id="@phase.Id" method="post"><input type="hidden" name="projectId" value="@p.Id" /><button class="btn btn-sm btn-primary">Rozpocznij</button></form>
+                    }
+                    @if (phase.Status == PhaseStatus.Planned && blocking is not null)
+                    {
+                        <span class="small text-secondary w-100">Ruszy po przyjęciu bramki fazy „@blocking.Name”.</span>
+                    }
+                    @if (phase.Status == PhaseStatus.Active && openSprint is not null)
+                    {
+                        <span class="small text-secondary w-100">Odbiór będzie możliwy po zamknięciu sprintu @openSprint.Number.</span>
+                        <a class="btn btn-sm btn-primary" asp-controller="Sprints" asp-action="Index" asp-route-id="@p.Id" asp-route-phaseId="@phase.Id">Przejdź do sprintu</a>
+                    }
+                    @if (phase.Status == PhaseStatus.Active && openSprint is null)
+                    {
+                        <form asp-action="FinishPhase" asp-route-id="@phase.Id" method="post"><input type="hidden" name="projectId" value="@p.Id" /><button class="btn btn-sm btn-outline-primary">@(phase.Gate is null ? "Zakończ" : "Zgłoś do odbioru")</button></form>
+                    }
+                    <a class="btn btn-sm btn-link" asp-action="Phase" asp-route-id="@phase.Id">Ustawienia</a>
+                    @if (phase.Status == PhaseStatus.Planned)
+                    {
+                        <form asp-action="DeletePhase" asp-route-id="@phase.Id" method="post" data-confirm="Usunąć fazę „@phase.Name”?"><input type="hidden" name="projectId" value="@p.Id" /><button class="btn btn-sm btn-link text-danger">Usuń</button></form>
+                    }
+                </footer>
+            }
+        </article>
+    }
+</div>
+<div class="columns">
+    <section class="panel">
+        <h2 class="panel-title">Zespół</h2>
+        @foreach (var m in Model.Members) { <div class="item-row"><span class="avatar">@m.User.Initials</span><span class="item-main">@m.User.DisplayName<small>@Names.Of(m.Role)</small></span></div> }
+    </section>
+    <section class="panel">
+        <h2 class="panel-title">Dokumenty projektu</h2>
+        @if (Model.Files.Files.Count == 0) { <p class="text-secondary">Brak plików. Możesz dodać np. umowę, specyfikację lub protokół odbioru.</p> }
+        <partial name="_Files" model="Model.Files" />
+    </section>
+    <section class="panel">
+        <h2 class="panel-title">Ostatnie zmiany</h2>
+        @foreach (var e in Model.History) { <div class="item-row"><span class="item-main">@e.Action<small>@e.ActorName · @e.At.Local()</small></span></div> }
+    </section>
+</div>

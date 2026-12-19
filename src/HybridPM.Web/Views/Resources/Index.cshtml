@@ -1,0 +1,38 @@
+@model WorkloadPage
+@{ ViewData["Title"] = "Obciążenie"; }
+<div class="page-head">
+    <div><h1 class="page-title">Obciążenie zespołu</h1><p class="page-sub">Godziny ze wszystkich aktywnych projektów wobec dostępnego czasu.</p></div>
+    <form class="filters" method="get">
+        <select name="projectId" class="form-select form-select-sm" data-autosubmit aria-label="Zespół projektu"><option value="">Moje projekty</option>@foreach (var p in Model.Projects) { <option value="@p.Id" selected="@(p.Id == Model.ProjectId)">@p.Name</option> }</select>
+        <input type="date" name="from" value="@Model.From.Iso()" class="form-control form-control-sm" data-autosubmit aria-label="Od" />
+        <select name="weeks" class="form-select form-select-sm" data-autosubmit aria-label="Liczba tygodni">@foreach (var w in new[] { 8, 12, 20, 26 }) { <option value="@w" selected="@(w == Model.Weeks)">@w tygodni</option> }</select>
+    </form>
+</div>
+<div class="panel p-0 table-responsive">
+    <table class="table load-table mb-0">
+        <thead><tr><th>Osoba</th>@foreach (var w in Model.Load.Weeks) { <th title="Tydzień od @w.Pl()">@w.ToString("dd.MM")</th> }</tr></thead>
+        <tbody>
+        @foreach (var r in Model.Load.Rows)
+        {
+            <tr><th scope="row">@r.User.DisplayName<small>@r.User.HoursPerDay.Num() h dziennie</small></th>
+                @foreach (var c in r.Weeks)
+                {
+                    var level = c.Hours == 0 ? "none" : c.Percent > 100 ? "over" : c.Percent >= 80 ? "full" : "ok";
+                    <td class="load load-@level" title="@c.Hours.Num() h z @c.Capacity.Num() h">@(c.Hours == 0 ? c.Capacity == 0 ? "wolne" : "" : c.Capacity == 0 ? "!" : $"{c.Percent}%")</td>
+                }
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>
+<p class="gantt-legend"><span><i class="lg load-ok"></i>poniżej 80%</span><span><i class="lg load-full"></i>80–100%</span><span><i class="lg load-over"></i>przeciążenie</span></p>
+<h2 class="section-title">Moje nieobecności</h2>
+<div class="panel">
+    @foreach (var a in Model.Absences) { <form asp-action="DeleteAbsence" asp-route-id="@a.Id" method="post" class="chip"><span>@a.FromDate.Pl()@(a.ToDate == a.FromDate ? "" : $" – {a.ToDate.Pl()}")</span><button class="btn-close btn-close-sm" aria-label="Usuń nieobecność"></button></form> }
+    <form asp-action="AddAbsence" method="post" class="row g-2 align-items-end">
+        <div class="col-auto"><label class="form-label" for="af">Od</label><input id="af" type="date" name="from" class="form-control" required /></div>
+        <div class="col-auto"><label class="form-label" for="at">Do</label><input id="at" type="date" name="to" class="form-control" required /></div>
+        <div class="col-auto"><button class="btn btn-outline-primary">Dodaj nieobecność</button></div>
+        <div class="form-text">Nie podawaj przyczyny. Zespół widzi tylko mniejszą dostępność.</div>
+    </form>
+</div>

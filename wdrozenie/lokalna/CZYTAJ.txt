@@ -1,0 +1,43 @@
+﻿HYBRIDPM NA JEDEN KOMPUTER
+==========================
+
+Nie wymaga serwera, internetu ani praw administratora. Windows 11, 64-bit.
+
+INSTALACJA
+1. Prawy przycisk na pliku ZIP > Właściwości > Odblokuj > OK (jeśli jest ta opcja).
+2. Rozpakuj ZIP na dysk komputera, np. do Dokumentów.
+3. Uruchom zainstaluj.cmd.
+4. Kliknij ikonę HybridPM na pulpicie i załóż konto.
+
+UŻYWANIE
+- Aplikacja otwiera się we własnym oknie. Na pasku zadań jest też małe okno
+  HybridPM: to silnik programu. Zamknij je, gdy kończysz pracę.
+- Ponowne kliknięcie ikony otwiera okno działającej aplikacji.
+- Logowanie jest pamiętane przez 30 dni.
+- Strona działa tylko na tym komputerze. Inni w sieci jej nie widzą.
+
+BEZ INSTALACJI
+Uruchom uruchom-bez-instalacji.cmd.
+
+DANE
+Naciśnij Win+R i wpisz: %LOCALAPPDATA%\HybridPM
+    hybridpm.db   baza
+    uploads       załączniki
+    kopie         kopie z 14 ostatnich dni, w których program działał
+Co jakiś czas skopiuj folder "kopie" na pendrive lub udział sieciowy. Kopia na tym
+samym dysku nie chroni przed jego awarią.
+
+ODTWORZENIE KOPII
+1. Zamknij HybridPM.
+2. Przenieś w inne miejsce hybridpm.db, hybridpm.db-wal, hybridpm.db-shm i uploads.
+3. Skopiuj hybridpm.db i uploads z wybranej kopii do %LOCALAPPDATA%\HybridPM.
+
+AKTUALIZACJA
+Zamknij HybridPM, rozpakuj nową paczkę i uruchom z niej zainstaluj.cmd. Dane zostają.
+
+PRZENIESIENIE NA SERWER
+Te same dwa elementy, hybridpm.db i uploads z kopii, można wgrać do wersji serwerowej
+o tym samym numerze. Opis: INSTRUKCJA.txt w paczce serwerowej, "Odtworzenie".
+
+ODINSTALOWANIE
+Uruchom odinstaluj.cmd. Dane zostają w %LOCALAPPDATA%\HybridPM.
