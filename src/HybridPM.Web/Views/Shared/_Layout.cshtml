@@ -28,6 +28,7 @@
             <a class="side-link @On("Dashboard")" href="/"><i class="bi bi-grid-1x2"></i>Pulpit</a>
             <a class="side-link @On("Projects")" asp-controller="Projects" asp-action="Index" asp-route-id=""><i class="bi bi-folder2"></i>Projekty</a>
             <a class="side-link @On("Resources")" asp-controller="Resources" asp-action="Index" asp-route-id=""><i class="bi bi-bar-chart-steps"></i>Obciążenie</a>
+            <a class="side-link @On("Catalog")" asp-controller="Catalog" asp-action="Index" asp-route-id=""><i class="bi bi-box-seam"></i>Katalog części</a>
             <a class="side-link @On("Notifications")" asp-controller="Notifications" asp-action="Index" asp-route-id=""><i class="bi bi-bell"></i>Powiadomienia @await Component.InvokeAsync("NotificationBadge")</a>
             @if (Me.IsAdmin)
             {
@@ -43,12 +44,15 @@
                 <a class="side-link @TabOn("schedule")" asp-controller="Schedule" asp-action="Index" asp-route-id="@nav.Id"><i class="bi bi-calendar3-range"></i>Harmonogram</a>
                 <a class="side-link @TabOn("board")" asp-controller="Board" asp-action="Index" asp-route-id="@nav.Id"><i class="bi bi-kanban"></i>Tablica</a>
                 <a class="side-link @TabOn("sprints")" asp-controller="Sprints" asp-action="Index" asp-route-id="@nav.Id"><i class="bi bi-arrow-repeat"></i>Backlog i sprinty</a>
+                <a class="side-link @TabOn("costs")" asp-controller="Costs" asp-action="Index" asp-route-id="@nav.Id"><i class="bi bi-cash-coin"></i>Kosztorys</a>
+                <a class="side-link @TabOn("risks")" asp-controller="Risks" asp-action="Index" asp-route-id="@nav.Id"><i class="bi bi-exclamation-triangle"></i>Ryzyka</a>
                 <a class="side-link @TabOn("team")" asp-controller="Projects" asp-action="Team" asp-route-id="@nav.Id"><i class="bi bi-person-lines-fill"></i>Zespół</a>
                 <a class="side-link @TabOn("history")" asp-controller="Projects" asp-action="History" asp-route-id="@nav.Id"><i class="bi bi-clock-history"></i>Historia</a>
             }
             <div class="side-foot">
                 <button type="button" class="side-link" data-theme-toggle><i class="bi bi-circle-half"></i>Zmień motyw</button>
                 <a class="side-link" asp-controller="Account" asp-action="Password" asp-route-id=""><i class="bi bi-key"></i>Moje konto</a>
+                <a class="side-link" asp-controller="Dashboard" asp-action="About" asp-route-id=""><i class="bi bi-info-circle"></i>Prywatność i licencje</a>
                 <form asp-controller="Account" asp-action="Logout" asp-route-id="" method="post"><button class="side-link"><i class="bi bi-box-arrow-right"></i>Wyloguj</button></form>
                 <div class="side-user">@Me.Name</div>
             </div>

@@ -1,0 +1,56 @@
+@inject IConfiguration Configuration
+@inject HybridPM.Web.Infrastructure.AppMode Mode
+@{
+    Layout = User.Identity?.IsAuthenticated == true ? "_Layout" : "_Plain";
+    ViewData["Title"] = "Prywatność i licencje";
+    var organization = Configuration["Info:Organization"];
+    var contact = Configuration["Info:Contact"];
+}
+<h1 class="page-title">Prywatność i licencje</h1>
+<section class="panel">
+    <h2 class="panel-title">Kto odpowiada za dane</h2>
+    @if (Mode.Local) { <p class="mb-0">Program działa tylko na tym komputerze i niczego nie wysyła. Za wpisane dane odpowiada osoba, która z niego korzysta.</p> }
+    else if (string.IsNullOrWhiteSpace(organization)) { <p class="mb-0">Firma, która udostępnia tę aplikację. Jej administrator nie uzupełnił jeszcze danych kontaktowych.</p> }
+    else { <p class="mb-0">Administrator danych: <strong>@organization</strong>@(string.IsNullOrWhiteSpace(contact) ? "" : $", kontakt: {contact}").</p> }
+</section>
+<section class="panel">
+    <h2 class="panel-title">Jakie dane przechowuje aplikacja</h2>
+    <ul>
+        <li>konto: imię i nazwisko, e-mail, nieodwracalny skrót hasła, godziny pracy,</li>
+        <li>praca w projektach: role, przydziały, komentarze, dodane pliki i historia zmian,</li>
+        <li>daty nieobecności, bez podawania przyczyny,</li>
+        <li>daty logowań i nieudanych prób, potrzebne do ochrony kont.</li>
+    </ul>
+    <p>Dane służą tylko do prowadzenia projektów. Widzą je członkowie wspólnych projektów i administrator. Aplikacja nie wysyła danych do innych firm, nie ma reklam ani statystyk odwiedzin i nie podejmuje automatycznych decyzji o ludziach.</p>
+    <p class="mb-0">Dane konta i projektów są przechowywane do usunięcia. Kopie zapasowe mogą je zawierać jeszcze przez pewien czas, domyślnie w 14 ostatnich kopiach.</p>
+</section>
+<section class="panel">
+    <h2 class="panel-title">Twoje prawa</h2>
+    <ul class="mb-0">
+        <li>Kopię swoich danych pobierzesz w menu „Moje konto”.</li>
+        <li>O poprawienie lub usunięcie danych poproś administratora. Po usunięciu w historii projektów zostaje pseudonim.</li>
+        <li>Możesz złożyć skargę do Prezesa Urzędu Ochrony Danych Osobowych.</li>
+    </ul>
+</section>
+<section class="panel">
+    <h2 class="panel-title">Pliki cookie</h2>
+    <p>Aplikacja używa tylko plików niezbędnych do działania, dlatego nie pyta o zgodę.</p>
+    <ul class="mb-0">
+        <li><code>hybridpm</code>: pamięta, że jesteś zalogowany,</li>
+        <li><code>.AspNetCore.Antiforgery</code>: chroni formularze przed podrobieniem,</li>
+        <li><code>.AspNetCore.Mvc.CookieTempDataProvider</code>: przenosi jeden komunikat na następną stronę,</li>
+        <li>pamięć przeglądarki, wpis <code>theme</code>: wybrany motyw, jasny lub ciemny.</li>
+    </ul>
+</section>
+<section class="panel">
+    <h2 class="panel-title">Użyte biblioteki</h2>
+    <ul class="mb-0">
+        <li>.NET, ASP.NET Core i Entity Framework Core, © .NET Foundation i współtwórcy, licencja MIT</li>
+        <li>SQLite, domena publiczna; SQLitePCLRaw, © SourceGear, licencja Apache 2.0</li>
+        <li><a href="/lib/bootstrap/LICENSE.txt">Bootstrap</a> i <a href="/lib/icons/LICENSE.txt">Bootstrap Icons</a>, licencja MIT</li>
+        <li><a href="/lib/dhtmlx-gantt/LICENSE.txt">DHTMLX Gantt Community</a>, licencja MIT</li>
+        <li><a href="/lib/chartjs/LICENSE.txt">Chart.js</a> i <a href="/lib/sortablejs/LICENSE.txt">SortableJS</a>, licencja MIT</li>
+        <li><a href="/lib/jquery/LICENSE.txt">jQuery</a>, <a href="/lib/jquery-validation/LICENSE.txt">jQuery Validation</a> i <a href="/lib/jquery-validation-unobtrusive/LICENSE.txt">Unobtrusive Validation</a>, licencja MIT</li>
+    </ul>
+</section>
+@if (User.Identity?.IsAuthenticated != true) { <a class="btn btn-outline-secondary" href="/">Wróć</a> }

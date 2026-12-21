@@ -1,0 +1,162 @@
+@model CostsPage
+@{
+    var nav = (ProjectNav)ViewData["Nav"]!;
+    ViewData["Title"] = "Kosztorys";
+    var r = Model.Report;
+    var g = r.Graph;
+    var focus = Model.ItemId is { } fid ? g.Items.FirstOrDefault(x => x.Id == fid) : null;
+    var lines = focus is null ? r.Lines : r.Lines.Where(l => l.WorkItemId == focus.Id).ToList();
+    var margin = r.Margin;
+}
+<div class="page-head">
+    <div><h1 class="page-title">Kosztorys</h1><p class="page-sub">Części, robocizna i usługi naliczane do faz i kroków projektu.</p></div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a class="btn btn-sm btn-outline-secondary" asp-action="Export" asp-route-id="@g.Project.Id"><i class="bi bi-filetype-csv"></i> Eksport do Excela</a>
+        @if (nav.CanManage && r.Lines.Any(l => l.CatalogItemId is not null && l.IncurredOn is null))
+        {
+            <form asp-action="RefreshPrices" asp-route-id="@g.Project.Id" method="post" data-confirm="Pobrać aktualne ceny z katalogu do kosztów jeszcze nieponiesionych?"><button class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-repeat"></i> Ceny z katalogu</button></form>
+        }
+        <a class="btn btn-sm btn-outline-secondary" asp-controller="Catalog" asp-action="Index"><i class="bi bi-box-seam"></i> Katalog części</a>
+    </div>
+</div>
+
+<div class="stats">
+    <div class="stat"><span>Budżet</span><strong>@(r.Budget is null ? "nie ustalono" : r.Budget.Zl())</strong>@if (r.Budget is null && nav.CanManage) { <a class="small" asp-controller="Projects" asp-action="Edit" asp-route-id="@g.Project.Id">Ustaw w danych projektu</a> }</div>
+    <div class="stat"><span>Kosztorys</span><strong>@r.Planned.Zl()</strong><small class="text-secondary">@Display.Count(r.Lines.Count, "pozycja", "pozycje", "pozycji")</small></div>
+    <div class="stat"><span>Poniesione</span><strong>@r.Incurred.Zl()</strong><small class="text-secondary">@(r.Planned == 0 ? "" : $"{Math.Round(100 * r.Incurred / r.Planned)}% kosztorysu")</small></div>
+    <div class="stat"><span>Rezerwa na ryzyko</span><strong>@r.Reserve.Zl()</strong><a class="small" asp-controller="Risks" asp-action="Index" asp-route-id="@g.Project.Id">@Display.Count(r.Risks.Count(x => x.IsActive), "aktywne ryzyko", "aktywne ryzyka", "aktywnych ryzyk")</a></div>
+    @if (margin is { } m)
+    {
+        <div class="stat @(m < 0 ? "stat-bad" : "")"><span>@(m < 0 ? "Przekroczenie budżetu" : "Zostaje z budżetu")</span><strong>@Math.Abs(m).Zl()</strong><small class="text-secondary">po kosztorysie i rezerwie</small></div>
+    }
+</div>
+
+<div class="charts">
+    <section class="panel"><h2 class="panel-title">Koszty w fazach</h2><div class="chart chart-tall"><canvas id="phase-costs" role="img" aria-label="Koszty poniesione, planowane i rezerwa na ryzyko w każdej fazie"></canvas></div></section>
+    <section class="panel"><h2 class="panel-title">Koszty narastająco</h2><div class="chart chart-tall"><canvas id="cost-curve" role="img" aria-label="Narastające koszty planowane i poniesione na tle budżetu"></canvas></div></section>
+</div>
+<script type="application/json" id="cost-data">@Html.Raw(Model.ChartJson)</script>
+
+@if (nav.CanManage)
+{
+    var phaseOfFocus = focus?.PhaseId ?? g.Phases.FirstOrDefault()?.Id;
+    <section class="panel" id="add-cost">
+        <h2 class="panel-title">Dodaj koszt@(focus is null ? "" : $" do #{focus.Number} {focus.Title}")</h2>
+        @if (g.Phases.Count == 0) { <p class="mb-0">Najpierw dodaj fazy projektu na stronie przeglądu.</p> }
+        else
+        {
+            <form asp-action="Add" asp-route-id="@g.Project.Id" method="post" class="cost-form" data-source-form>
+                <div class="btn-group btn-group-sm mb-3" role="radiogroup" aria-label="Skąd koszt">
+                    <input type="radio" class="btn-check" name="source" id="src-catalog" value="catalog" checked="@(Model.Catalog.Count > 0)" /><label class="btn btn-outline-primary" for="src-catalog"><i class="bi bi-box-seam"></i> Z katalogu</label>
+                    <input type="radio" class="btn-check" name="source" id="src-kit" value="kit" /><label class="btn btn-outline-primary" for="src-kit"><i class="bi bi-boxes"></i> Cały zestaw</label>
+                    <input type="radio" class="btn-check" name="source" id="src-manual" value="manual" checked="@(Model.Catalog.Count == 0)" /><label class="btn btn-outline-primary" for="src-manual"><i class="bi bi-pencil"></i> Ręcznie</label>
+                </div>
+                <div class="row g-2 align-items-end">
+                    <div class="col-lg-4"><label class="form-label" for="target">Gdzie naliczyć</label>@await Html.PartialAsync("_Target", (g, phaseOfFocus, focus?.Id, "target"))</div>
+                    <div class="col-lg-5" data-when="catalog">
+                        <label class="form-label" for="catalogItemId">Pozycja z katalogu</label>
+                        @if (Model.Catalog.Count == 0) { <div class="form-text">Katalog jest pusty. <a asp-controller="Catalog" asp-action="Index">Dodaj części</a> albo wpisz koszt ręcznie.</div> }
+                        else
+                        {
+                            <input type="search" class="form-control form-control-sm mb-1" placeholder="Szukaj po indeksie lub nazwie" data-filter-for="catalogItemId" aria-label="Szukaj w katalogu" />
+                            <select name="catalogItemId" id="catalogItemId" class="form-select form-select-sm" size="1">
+                                @foreach (var cat in Model.Catalog.GroupBy(c => c.Category ?? "Bez kategorii"))
+                                {
+                                    <optgroup label="@cat.Key">@foreach (var c in cat) { <option value="@c.Id">@c.Code · @c.Name · @c.UnitPrice.Zl()/@c.Unit</option> }</optgroup>
+                                }
+                            </select>
+                        }
+                    </div>
+                    <div class="col-lg-5" data-when="kit">
+                        <label class="form-label" for="kitId">Zestaw</label>
+                        @if (Model.Kits.Count == 0) { <div class="form-text">Nie ma jeszcze zestawów. <a asp-controller="Catalog" asp-action="Index" asp-route-tab="kits">Utwórz zestaw</a>, np. komplet części do szafy sterowniczej.</div> }
+                        else
+                        {
+                            <select name="kitId" id="kitId" class="form-select form-select-sm">@foreach (var k in Model.Kits) { <option value="@k.Id">@k.Name · @Display.Count(k.Lines.Count, "pozycja", "pozycje", "pozycji") · @k.Lines.Sum(l => Math.Round(l.Quantity * l.CatalogItem.UnitPrice, 2)).Zl()</option> }</select>
+                            <input name="group" class="form-control form-control-sm mt-1" maxlength="160" placeholder="Nazwa w kosztorysie, np. Szafa S1 (opcjonalnie)" aria-label="Nazwa grupy w kosztorysie" />
+                        }
+                    </div>
+                    <div class="col-lg-5" data-when="manual">
+                        <div class="row g-2">
+                            <div class="col-sm-4"><label class="form-label" for="kind">Rodzaj</label><select name="kind" id="kind" class="form-select form-select-sm">@foreach (var k in Enum.GetValues<CostKind>()) { <option value="@k">@Names.Of(k)</option> }</select></div>
+                            <div class="col-sm-8"><label class="form-label" for="name">Nazwa</label><input name="name" id="name" class="form-control form-control-sm" maxlength="200" placeholder="np. Montaż i okablowanie szafy" /></div>
+                            <div class="col-sm-4"><label class="form-label" for="unit">Jednostka</label><input name="unit" id="unit" class="form-control form-control-sm" maxlength="12" value="szt." /></div>
+                            <div class="col-sm-8"><label class="form-label" for="unitPrice">Cena jednostkowa (zł)</label><input name="unitPrice" id="unitPrice" inputmode="decimal" class="form-control form-control-sm" placeholder="0,00" /></div>
+                        </div>
+                    </div>
+                    <div class="col-lg-2"><label class="form-label" for="quantity"><span data-when="kit">Liczba zestawów</span><span data-when="catalog manual">Ilość</span></label><input name="quantity" id="quantity" inputmode="decimal" value="1" class="form-control form-control-sm" required /></div>
+                    <div class="col-lg-1"><button class="btn btn-sm btn-primary w-100">Dodaj</button></div>
+                </div>
+            </form>
+        }
+    </section>
+}
+
+@if (focus is not null)
+{
+    <div class="alert alert-info d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span>Pokazano koszty kroku <strong>#@focus.Number @focus.Title</strong>: @lines.Sum(l => l.Amount).Zl()</span>
+        <a asp-action="Index" asp-route-id="@g.Project.Id">Pokaż cały kosztorys</a>
+    </div>
+}
+@if (lines.Count == 0)
+{
+    <div class="panel empty"><h2 class="h5">Kosztorys jest pusty</h2><p class="mb-0">@(nav.CanManage ? "Dodaj części z katalogu, cały zestaw (np. szafę sterowniczą) albo koszt wpisany ręcznie." : "Kierownik projektu nie dodał jeszcze kosztów.")</p></div>
+}
+else
+{
+    <section class="panel p-0 table-responsive">
+        <table class="table cost-table mb-0">
+            <thead><tr><th>Krok</th><th>Pozycja</th><th class="text-end">Ilość</th><th class="text-end">Cena</th><th class="text-end">Wartość</th><th>Stan</th>@if (nav.CanManage) { <th><span class="visually-hidden">Czynności</span></th> }</tr></thead>
+            @foreach (var phase in lines.GroupBy(l => l.Phase))
+            {
+                var pc = r.Phases.First(p => p.Phase.Id == phase.Key.Id);
+                <tbody>
+                    <tr class="phase-row"><th colspan="4"><span class="mode-dot @Display.Css(phase.Key.Mode)"></span>@(phase.Key.Position + 1). @phase.Key.Name</th><th class="text-end">@phase.Sum(l => l.Amount).Zl()</th><th colspan="@(nav.CanManage ? 2 : 1)" class="small text-secondary fw-normal">poniesiono @phase.Where(l => l.IncurredOn is not null).Sum(l => l.Amount).Zl()</th></tr>
+                    @foreach (var l in phase)
+                    {
+                        if (Model.EditId == l.Id && nav.CanManage)
+                        {
+                            <tr class="editing" id="r-@l.Id"><td colspan="7">
+                                <form asp-action="Update" asp-route-id="@g.Project.Id" method="post" class="row g-2 align-items-end">
+                                    <input type="hidden" name="lineId" value="@l.Id" />
+                                    <div class="col-md-4"><label class="form-label" for="t-@l.Id">Gdzie</label>@await Html.PartialAsync("_Target", (g, (Guid?)l.PhaseId, l.WorkItemId, "t-" + l.Id))</div>
+                                    <div class="col-md-3"><div class="form-label">Pozycja</div><div class="small">@l.Name</div></div>
+                                    <div class="col-md-2"><label class="form-label" for="q-@l.Id">Ilość (@l.Unit)</label><input id="q-@l.Id" name="quantity" value="@l.Quantity.Input()" inputmode="decimal" class="form-control form-control-sm" required /></div>
+                                    <div class="col-md-2"><label class="form-label" for="p-@l.Id">Cena (zł)</label><input id="p-@l.Id" name="unitPrice" value="@l.UnitPrice.Input()" inputmode="decimal" class="form-control form-control-sm" required /></div>
+                                    <div class="col-md-1 d-flex gap-1"><button class="btn btn-sm btn-primary">Zapisz</button><a class="btn btn-sm btn-link" asp-action="Index" asp-route-id="@g.Project.Id">Anuluj</a></div>
+                                </form>
+                            </td></tr>
+                            continue;
+                        }
+                        <tr>
+                            <td class="small">@if (l.WorkItem is { } w) { <a href="#" data-card="@w.Id">#@w.Number @w.Title</a> } else { <span class="text-secondary">cała faza</span> }</td>
+                            <td>@l.Name@if (l.Code.Length > 0) { <span class="text-secondary small"> · @l.Code</span> }<br /><span class="small text-secondary">@Names.Of(l.Kind)@(l.Group is null ? "" : $" · {l.Group}")</span></td>
+                            <td class="text-end text-nowrap">@l.Quantity.Qty() @l.Unit</td>
+                            <td class="text-end text-nowrap">@l.UnitPrice.Zl()</td>
+                            <td class="text-end text-nowrap fw-semibold">@l.Amount.Zl()</td>
+                            <td class="text-nowrap small">@if (l.IncurredOn is { } day) { <span class="badge text-bg-success">poniesiony</span> <span>@day.Pl()</span> } else { <span class="badge text-bg-light border">plan</span> <span class="text-secondary">od @CostService.PlannedDay(g, l).Pl()</span> }</td>
+                            @if (nav.CanManage)
+                            {
+                                <td class="text-end text-nowrap">
+                                    @if (l.IncurredOn is null)
+                                    {
+                                        <form asp-action="Incurred" asp-route-id="@g.Project.Id" method="post" class="d-inline-flex gap-1"><input type="hidden" name="lineId" value="@l.Id" /><input type="date" name="day" value="@g.Project.Today.Iso()" class="form-control form-control-sm date-sm" aria-label="Dzień poniesienia kosztu: @l.Name" /><button class="btn btn-sm btn-outline-success" title="Oznacz jako poniesiony (zakupiony, zafakturowany)" aria-label="Poniesiony: @l.Name"><i class="bi bi-check2"></i></button></form>
+                                    }
+                                    else
+                                    {
+                                        <form asp-action="Incurred" asp-route-id="@g.Project.Id" method="post" class="d-inline"><input type="hidden" name="lineId" value="@l.Id" /><input type="hidden" name="undo" value="true" /><button class="btn btn-sm btn-link" title="Cofnij do planowanych">cofnij</button></form>
+                                    }
+                                    <a class="btn btn-sm btn-outline-secondary" asp-action="Index" asp-route-id="@g.Project.Id" asp-route-edit="@l.Id" asp-fragment="r-@l.Id" aria-label="Zmień: @l.Name"><i class="bi bi-pencil"></i></a>
+                                    <form asp-action="Delete" asp-route-id="@g.Project.Id" method="post" class="d-inline" data-confirm="Usunąć „@l.Name” z kosztorysu?"><input type="hidden" name="lineId" value="@l.Id" /><button class="btn btn-sm btn-outline-danger" aria-label="Usuń: @l.Name"><i class="bi bi-trash"></i></button></form>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            }
+            <tfoot><tr><th colspan="4">Razem</th><th class="text-end text-nowrap">@lines.Sum(l => l.Amount).Zl()</th><th colspan="@(nav.CanManage ? 2 : 1)" class="small fw-normal text-secondary">poniesiono @lines.Where(l => l.IncurredOn is not null).Sum(l => l.Amount).Zl()</th></tr></tfoot>
+        </table>
+    </section>
+}
+@section Scripts { <script src="~/lib/chartjs/chart.umd.min.js"></script><script src="~/js/costs.js" asp-append-version="true"></script> }

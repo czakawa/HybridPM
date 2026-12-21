@@ -274,6 +274,101 @@ namespace HybridPM.Core.Migrations
                     b.ToTable("Columns");
                 });
 
+            modelBuilder.Entity("HybridPM.Core.CatalogItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Category")
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Supplier")
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("CatalogItems");
+                });
+
+            modelBuilder.Entity("HybridPM.Core.CatalogKit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("CatalogKits");
+                });
+
+            modelBuilder.Entity("HybridPM.Core.CatalogKitLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("CatalogItemId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("KitId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CatalogItemId");
+
+                    b.HasIndex("KitId", "CatalogItemId")
+                        .IsUnique();
+
+                    b.ToTable("CatalogKitLines");
+                });
+
             modelBuilder.Entity("HybridPM.Core.ChecklistItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -347,6 +442,74 @@ namespace HybridPM.Core.Migrations
                         .IsUnique();
 
                     b.ToTable("DaysOff");
+                });
+
+            modelBuilder.Entity("HybridPM.Core.CostItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("CatalogItemId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Group")
+                        .HasMaxLength(160)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly?>("IncurredOn")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("PhaseId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("WorkItemId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CatalogItemId");
+
+                    b.HasIndex("PhaseId");
+
+                    b.HasIndex("WorkItemId");
+
+                    b.HasIndex("ProjectId", "PhaseId");
+
+                    b.ToTable("CostItems");
                 });
 
             modelBuilder.Entity("HybridPM.Core.Dependency", b =>
@@ -699,6 +862,68 @@ namespace HybridPM.Core.Migrations
                     b.ToTable("Members");
                 });
 
+            modelBuilder.Entity("HybridPM.Core.Risk", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("CostImpact")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Impact")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("OwnerId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("PhaseId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Probability")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Response")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId");
+
+                    b.HasIndex("PhaseId");
+
+                    b.HasIndex("ProjectId", "Number")
+                        .IsUnique();
+
+                    b.ToTable("Risks", t =>
+                        {
+                            t.HasCheckConstraint("CK_Risks_Scale", "\"Probability\" BETWEEN 1 AND 5 AND \"Impact\" BETWEEN 1 AND 5");
+                        });
+                });
+
             modelBuilder.Entity("HybridPM.Core.Sprint", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1009,6 +1234,25 @@ namespace HybridPM.Core.Migrations
                     b.Navigation("Project");
                 });
 
+            modelBuilder.Entity("HybridPM.Core.CatalogKitLine", b =>
+                {
+                    b.HasOne("HybridPM.Core.CatalogItem", "CatalogItem")
+                        .WithMany()
+                        .HasForeignKey("CatalogItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HybridPM.Core.CatalogKit", "Kit")
+                        .WithMany("Lines")
+                        .HasForeignKey("KitId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CatalogItem");
+
+                    b.Navigation("Kit");
+                });
+
             modelBuilder.Entity("HybridPM.Core.ChecklistItem", b =>
                 {
                     b.HasOne("HybridPM.Core.WorkItem", "WorkItem")
@@ -1035,6 +1279,39 @@ namespace HybridPM.Core.Migrations
                         .IsRequired();
 
                     b.Navigation("Author");
+
+                    b.Navigation("WorkItem");
+                });
+
+            modelBuilder.Entity("HybridPM.Core.CostItem", b =>
+                {
+                    b.HasOne("HybridPM.Core.CatalogItem", "CatalogItem")
+                        .WithMany()
+                        .HasForeignKey("CatalogItemId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("HybridPM.Core.Phase", "Phase")
+                        .WithMany()
+                        .HasForeignKey("PhaseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("HybridPM.Core.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("HybridPM.Core.WorkItem", "WorkItem")
+                        .WithMany()
+                        .HasForeignKey("WorkItemId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("CatalogItem");
+
+                    b.Navigation("Phase");
+
+                    b.Navigation("Project");
 
                     b.Navigation("WorkItem");
                 });
@@ -1185,6 +1462,31 @@ namespace HybridPM.Core.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("HybridPM.Core.Risk", b =>
+                {
+                    b.HasOne("HybridPM.Core.AppUser", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("HybridPM.Core.Phase", "Phase")
+                        .WithMany()
+                        .HasForeignKey("PhaseId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("HybridPM.Core.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Owner");
+
+                    b.Navigation("Phase");
+
+                    b.Navigation("Project");
+                });
+
             modelBuilder.Entity("HybridPM.Core.Sprint", b =>
                 {
                     b.HasOne("HybridPM.Core.Phase", "Phase")
@@ -1278,6 +1580,11 @@ namespace HybridPM.Core.Migrations
             modelBuilder.Entity("HybridPM.Core.Baseline", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("HybridPM.Core.CatalogKit", b =>
+                {
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("HybridPM.Core.Gate", b =>

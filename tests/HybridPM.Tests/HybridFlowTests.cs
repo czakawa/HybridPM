@@ -70,6 +70,9 @@ public sealed class TestApp : IDisposable
         public AttachmentService Files { get; }
         public ResourceService Resources { get; }
         public PersonalDataService PersonalData { get; }
+        public CatalogService Catalog { get; }
+        public CostService Costs { get; }
+        public ProjectReportService ProjectReports { get; }
 
         public Scope(DbContextOptions<AppDbContext> options, ICurrentUser user, FileStorage storage)
         {
@@ -86,6 +89,9 @@ public sealed class TestApp : IDisposable
             Files = new AttachmentService(Db, access, audit, user, storage);
             Resources = new ResourceService(Db, access, audit, user);
             PersonalData = new PersonalDataService(Db, user, audit);
+            Catalog = new CatalogService(Db, user);
+            Costs = new CostService(Db, access, audit);
+            ProjectReports = new ProjectReportService(Db, Costs, Planning, user);
         }
     }
 }

@@ -89,6 +89,19 @@
                 </form>
             }
         }
+        @if (Model.Costs.Count > 0 || (manager && !block && i.Type != WorkItemType.Epic))
+        {
+            <h3 class="card-section">Części i koszty @if (Model.Costs.Count > 0) { <small>@Model.Costs.Sum(c => c.Amount).Zl()</small> }</h3>
+            @* Części z jednego zestawu (np. szafy) pokazujemy jednym wierszem, żeby karta została czytelna. *@
+            var rows = Model.Costs.GroupBy(c => c.Group ?? c.Id.ToString()).Select(x => (Items: x.ToList(), First: x.First())).OrderBy(x => x.First.CreatedAt).ToList();
+            foreach (var (items, c) in rows.Take(12))
+            {
+                var done = items.All(x => x.IncurredOn is not null);
+                <div class="cost-row small"><span>@(c.Group is null ? c.Name : c.Group) <span class="text-secondary">@(c.Group is null ? $"× {c.Quantity.Qty()} {c.Unit}" : Display.Count(items.Count, "pozycja", "pozycje", "pozycji"))</span></span><span class="text-nowrap">@items.Sum(x => x.Amount).Zl()@if (done) { <i class="bi bi-check2 text-success ms-1" title="Poniesiony"></i> }</span></div>
+            }
+            @if (rows.Count > 12) { <div class="small text-secondary">…i @(rows.Count - 12) kolejnych</div> }
+            <a class="small" asp-controller="Costs" asp-action="Index" asp-route-id="@i.ProjectId" asp-route-item="@i.Id">@(manager ? "Dodaj części do tego kroku" : "Pokaż w kosztorysie")</a>
+        }
         @if (Model.Links.Count > 0)
         {
             <h3 class="card-section">Zależności</h3>

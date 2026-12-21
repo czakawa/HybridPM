@@ -111,7 +111,45 @@
     if (firstLoad) { gantt.showDate(addDays(gantt.date.str_to_date("%Y-%m-%d")(info.today), -35)); firstLoad = false; }
     else gantt.scrollTo(scroll.x, scroll.y);
     drawOverlays();
+    showPath(data.path);
   }
+
+  // Lista kroków ścieżki krytycznej pod wykresem.
+  function showPath(path) {
+    const box = document.getElementById("critical-path");
+    if (!box || !path) return;
+    const cell = (text, cls) => Object.assign(document.createElement("td"), { textContent: text ?? "", className: cls ?? "" });
+    const row = (s, n) => {
+      const tr = document.createElement("tr");
+      const link = Object.assign(document.createElement("a"), { href: "#", textContent: `#${s.number} ${s.title}${s.milestone ? " ◆" : ""}` });
+      link.dataset.card = s.id;
+      const name = document.createElement("td");
+      name.append(link);
+      const why = cell(n === null ? `zapas ${s.slack} ${s.slack === 1 ? "dzień" : "dni"}` : s.why, "why");
+      tr.append(cell(n === null ? "" : `${n}.`), name, cell(s.phase), cell(s.start, "text-nowrap"), cell(s.finish, "text-nowrap"), cell(String(s.days), "text-end"), why);
+      return tr;
+    };
+    box.querySelector('[data-path="steps"]').replaceChildren(...path.steps.map((s, i) => row(s, i + 1)));
+    box.querySelector('[data-path="summary"]').textContent = path.steps.length
+      ? `${path.steps.length} ${path.steps.length === 1 ? "krok" : path.steps.length < 5 ? "kroki" : "kroków"} bez zapasu, razem ${path.days} dni roboczych do końca projektu ${path.finish}. Opóźnienie któregokolwiek z nich przesuwa koniec projektu.`
+      : "Brak kroków krytycznych: wszystkie zadania są zakończone albo harmonogram jest pusty.";
+    const near = box.querySelector('[data-path="near"]');
+    near.replaceChildren();
+    if (path.near.length) {
+      const head = Object.assign(document.createElement("h3"), { className: "h6", textContent: "Prawie krytyczne (zapas 1–3 dni robocze)" });
+      const table = document.createElement("table");
+      table.className = "table table-sm mb-0";
+      const body = document.createElement("tbody");
+      body.append(...path.near.map(s => row(s, null)));
+      table.append(body);
+      near.append(head, table);
+    }
+  }
+  document.querySelector("[data-help-critical]")?.addEventListener("click", e => {
+    e.preventDefault();
+    const help = document.querySelector("[data-critical-help]");
+    help.hidden = !help.hidden;
+  });
 
   /** Wysyła zmianę, a potem wczytuje przeliczony harmonogram, także po błędzie. */
   async function change(action, data, json = false) {

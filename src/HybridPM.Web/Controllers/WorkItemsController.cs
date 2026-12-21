@@ -24,7 +24,8 @@ public class WorkItemsController(AppDbContext db, AccessService access, WorkItem
             [.. links.Select(l => (l, l.SuccessorId == id ? l.Predecessor : l.Successor, l.SuccessorId == id))],
             [.. related.Select(l => (l, l.SourceId == id ? l.Target : l.Source, l.TargetId == id))],
             new FilesPanel(item.ProjectId, id, await files.OfItemAsync(id), isOpen && role != ProjectRole.Viewer, role == ProjectRole.Manager, user.Id),
-            await Db.AuditEvents.AsNoTracking().Where(a => a.EntityId == id).OrderByDescending(a => a.At).Take(15).ToListAsync()));
+            await Db.AuditEvents.AsNoTracking().Where(a => a.EntityId == id).OrderByDescending(a => a.At).Take(15).ToListAsync(),
+            await Db.CostItems.AsNoTracking().Where(c => c.WorkItemId == id).ToListAsync()));
     }
 
     [HttpPost]

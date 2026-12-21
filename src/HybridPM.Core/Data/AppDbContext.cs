@@ -29,6 +29,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Attachment> Attachments => Set<Attachment>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
+    public DbSet<CatalogItem> CatalogItems => Set<CatalogItem>();
+    public DbSet<CatalogKit> CatalogKits => Set<CatalogKit>();
+    public DbSet<CatalogKitLine> CatalogKitLines => Set<CatalogKitLine>();
+    public DbSet<CostItem> CostItems => Set<CostItem>();
+    public DbSet<Risk> Risks => Set<Risk>();
 
     /// <summary>
     /// SQLite nie pilnuje długości kolumn tekstowych, więc limity z modelu sprawdzamy przed każdym zapisem,
@@ -199,6 +204,67 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(a => a.Action).HasMaxLength(1000);
             e.HasIndex(a => new { a.ProjectId, a.At });
             e.HasIndex(a => new { a.EntityId, a.At });
+        });
+        model.Entity<CatalogItem>(e =>
+        {
+            Key(e);
+            e.Property(c => c.Code).HasMaxLength(40);
+            e.Property(c => c.Name).HasMaxLength(200);
+            e.Property(c => c.Category).HasMaxLength(60);
+            e.Property(c => c.Unit).HasMaxLength(12);
+            e.Property(c => c.Supplier).HasMaxLength(120);
+            e.Property(c => c.Kind).HasConversion<string>().HasMaxLength(20);
+            e.Property(c => c.UnitPrice).HasPrecision(14, 2);
+            e.HasIndex(c => c.Code).IsUnique();
+        });
+        model.Entity<CatalogKit>(e =>
+        {
+            Key(e);
+            e.Property(k => k.Name).HasMaxLength(160);
+            e.Property(k => k.Description).HasMaxLength(1000);
+        });
+        model.Entity<CatalogKitLine>(e =>
+        {
+            Key(e);
+            e.Property(l => l.Quantity).HasPrecision(14, 3);
+            e.HasOne(l => l.Kit).WithMany(k => k.Lines).HasForeignKey(l => l.KitId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(l => l.CatalogItem).WithMany().HasForeignKey(l => l.CatalogItemId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(l => new { l.KitId, l.CatalogItemId }).IsUnique();
+        });
+        model.Entity<CostItem>(e =>
+        {
+            Key(e);
+            e.Property(c => c.Code).HasMaxLength(40);
+            e.Property(c => c.Name).HasMaxLength(200);
+            e.Property(c => c.Unit).HasMaxLength(12);
+            e.Property(c => c.Group).HasMaxLength(160);
+            e.Property(c => c.Kind).HasConversion<string>().HasMaxLength(20);
+            e.Property(c => c.Quantity).HasPrecision(14, 3);
+            e.Property(c => c.UnitPrice).HasPrecision(14, 2);
+            e.Ignore(c => c.Amount);
+            e.HasOne(c => c.Project).WithMany().HasForeignKey(c => c.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(c => c.Phase).WithMany().HasForeignKey(c => c.PhaseId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(c => c.WorkItem).WithMany().HasForeignKey(c => c.WorkItemId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne(c => c.CatalogItem).WithMany().HasForeignKey(c => c.CatalogItemId).OnDelete(DeleteBehavior.SetNull);
+            e.HasIndex(c => new { c.ProjectId, c.PhaseId });
+        });
+        model.Entity<Risk>(e =>
+        {
+            Key(e);
+            e.Property(r => r.Title).HasMaxLength(200);
+            e.Property(r => r.Response).HasMaxLength(2000);
+            e.Property(r => r.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(r => r.CostImpact).HasPrecision(14, 2);
+            e.Ignore(r => r.Score);
+            e.Ignore(r => r.Chance);
+            e.Ignore(r => r.IsActive);
+            e.Ignore(r => r.Exposure);
+            e.Ignore(r => r.Level);
+            e.HasOne(r => r.Project).WithMany().HasForeignKey(r => r.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(r => r.Phase).WithMany().HasForeignKey(r => r.PhaseId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne(r => r.Owner).WithMany().HasForeignKey(r => r.OwnerId).OnDelete(DeleteBehavior.SetNull);
+            e.HasIndex(r => new { r.ProjectId, r.Number }).IsUnique();
+            e.ToTable(t => t.HasCheckConstraint("CK_Risks_Scale", "\"Probability\" BETWEEN 1 AND 5 AND \"Impact\" BETWEEN 1 AND 5"));
         });
     }
 

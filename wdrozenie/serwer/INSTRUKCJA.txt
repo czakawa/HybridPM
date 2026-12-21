@@ -64,6 +64,12 @@ Bez HTTPS hasła idą siecią otwartym tekstem.
 5. Restart-Service HybridPM
    Wejście przez http przekierowuje teraz na https.
 
+DANE FIRMY NA STRONIE PRYWATNOŚCI
+Strona "Prywatność i licencje" pokazuje, kto odpowiada za dane. Do pliku
+ustawienia.json dopisz po przecinku:
+   "Info": { "Organization": "Nazwa firmy", "Contact": "rodo@firma.pl" }
+i uruchom: Restart-Service HybridPM
+
 KOPIE ZAPASOWE
 Codziennie po 2:00 powstaje kopia bazy i załączników w C:\ProgramData\HybridPM\kopie.
 Aplikacja trzyma 14 ostatnich. Włącz ten folder do firmowego backupu, bo kopia na

@@ -94,6 +94,7 @@ public class ProjectService(AppDbContext db, AccessService access, PlanningServi
         db.Assignments.RemoveRange(await db.Assignments.Where(a => a.UserId == userId && a.WorkItem.ProjectId == projectId && a.WorkItem.ActualFinish == null).ToListAsync());
         db.Allocations.RemoveRange(await db.Allocations.Where(a => a.UserId == userId && a.Phase.ProjectId == projectId).ToListAsync());
         db.Notifications.RemoveRange(await db.Notifications.Where(n => n.UserId == userId && n.ProjectId == projectId).ToListAsync());
+        foreach (var risk in await db.Risks.Where(r => r.ProjectId == projectId && r.OwnerId == userId).ToListAsync()) risk.OwnerId = null;
         audit.Add(projectId, null, $"Usunięto z zespołu: {member.User.DisplayName}");
         await db.SaveChangesAsync();
     }

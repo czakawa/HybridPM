@@ -1,4 +1,5 @@
 using HybridPM.Planning;
+using Microsoft.EntityFrameworkCore;
 
 namespace HybridPM.Core;
 
@@ -16,7 +17,8 @@ public class DemoSeeder(AppDbContext db, PlanningService planning, AuditLog audi
         {
             Code = code, Name = "Portal klienta", Status = ProjectStatus.Planned, Priority = Priority.High,
             StartDate = new(2027, 2, 1), StatusDate = new(2027, 2, 1), Deadline = new(2027, 5, 31),
-            Description = "Projekt pokazowy: analiza i wdrożenie idą kaskadowo, a implementacja w dwutygodniowych sprintach."
+            Description = "Projekt pokazowy: analiza i wdrożenie idą kaskadowo, a implementacja w dwutygodniowych sprintach.",
+            Budget = 150_000m
         };
         db.Projects.Add(p);
         db.Members.Add(new ProjectMember { ProjectId = p.Id, UserId = user.Id, Role = ProjectRole.Manager });
@@ -130,9 +132,83 @@ public class DemoSeeder(AppDbContext db, PlanningService planning, AuditLog audi
         foreach (var item in second) db.Assignments.Add(new Assignment { WorkItemId = item.Id, UserId = user.Id });
         p.Status = ProjectStatus.Active;
         p.StatusDate = new(2027, 3, 24);
+        await AddCostsAsync(p, analysis, build, release, a, c, f, g);
         audit.Add(p.Id, null, "Utworzono projekt pokazowy");
         await planning.RecalculateAsync(p.Id);
         await tx.CommitAsync();
         return p.Id;
+    }
+
+    // ---------- Kosztorys i ryzyka ----------
+
+    private async Task AddCostsAsync(Project p, Phase analysis, Phase build, Phase release, WorkItem a, WorkItem c, WorkItem f, WorkItem g)
+    {
+        var catalog = await SeedCatalogAsync();
+        CatalogItem Find(string code) => catalog.First(i => i.Code == code);
+        void Cost(Phase phase, WorkItem? step, string code, decimal quantity, DateOnly? incurred = null)
+        {
+            var i = Find(code);
+            db.CostItems.Add(new CostItem
+            {
+                ProjectId = p.Id, PhaseId = phase.Id, WorkItemId = step?.Id, CatalogItemId = i.Id, Kind = i.Kind, Code = i.Code, Name = i.Name,
+                Unit = i.Unit, Quantity = quantity, UnitPrice = i.UnitPrice, IncurredOn = incurred
+            });
+        }
+        Cost(analysis, a, "RBH-ANAL", 80, new(2027, 2, 12));
+        Cost(analysis, c, "SRV-VM", 4, new(2027, 2, 24));
+        Cost(analysis, c, "LIC-IDE", 3, new(2027, 2, 24));
+        Cost(build, null, "RBH-DEV", 160, new(2027, 3, 24));
+        Cost(build, null, "RBH-DEV", 320);
+        Cost(release, f, "USL-PENTEST", 1);
+        Cost(release, g, "SZK-DZIEN", 2);
+        db.CostItems.Add(new CostItem { ProjectId = p.Id, PhaseId = release.Id, WorkItemId = g.Id, Kind = CostKind.Other, Name = "Dojazdy i noclegi wdrożeniowców", Unit = "kpl", Quantity = 1, UnitPrice = 2_400 });
+
+        void Risk(int n, string title, Phase? phase, int probability, int impact, decimal cost, RiskStatus status, string? response = null) =>
+            db.Risks.Add(new Risk { ProjectId = p.Id, Number = n, Title = title, PhaseId = phase?.Id, Probability = probability, Impact = impact, CostImpact = cost, Status = status, Response = response, OwnerId = user.Id });
+        Risk(1, "Klient rozszerza zakres w trakcie sprintów", build, 4, 3, 20_000, RiskStatus.Mitigating, "Zmiany tylko przez backlog, po ocenie właściciela produktu");
+        Risk(2, "Odejście kluczowego programisty", build, 2, 4, 30_000, RiskStatus.Open, "Przegląd kodu w parach, dokumentacja modułów");
+        Risk(3, "Opóźnione dane testowe od klienta", release, 3, 3, 8_000, RiskStatus.Open, "Zamówić dane przy zamknięciu analizy");
+        Risk(4, "Awaria serwera testowego", analysis, 1, 2, 3_000, RiskStatus.Closed);
+    }
+
+    /// <summary>Przykładowy cennik, tylko gdy katalog jest pusty, z zestawem części do szafy sterowniczej.</summary>
+    private async Task<List<CatalogItem>> SeedCatalogAsync()
+    {
+        var existing = await db.CatalogItems.ToListAsync();
+        (string Code, string Name, string Category, CostKind Kind, string Unit, decimal Price)[] rows =
+        [
+            ("RBH-ANAL", "Roboczogodzina analityka", "Robocizna", CostKind.Labor, "h", 150),
+            ("RBH-DEV", "Roboczogodzina programisty", "Robocizna", CostKind.Labor, "h", 150),
+            ("RBH-MONT", "Roboczogodzina montażu szafy", "Robocizna", CostKind.Labor, "h", 95),
+            ("SRV-VM", "Serwer wirtualny, miesiąc", "Infrastruktura IT", CostKind.Service, "mies.", 450),
+            ("LIC-IDE", "Licencja środowiska programistycznego, rok", "Infrastruktura IT", CostKind.Material, "szt.", 1_200),
+            ("USL-PENTEST", "Testy bezpieczeństwa aplikacji", "Usługi", CostKind.Service, "kpl", 8_000),
+            ("SZK-DZIEN", "Szkolenie użytkowników, dzień", "Usługi", CostKind.Service, "dzień", 2_400),
+            ("OBU-8060", "Obudowa stalowa 800×600×300 IP55", "Szafy i obudowy", CostKind.Material, "szt.", 1_450),
+            ("PLC-CPU", "Sterownik PLC, CPU 24 V DC", "Automatyka", CostKind.Material, "szt.", 3_200),
+            ("PLC-DI16", "Moduł 16 wejść cyfrowych", "Automatyka", CostKind.Material, "szt.", 690),
+            ("PLC-DO16", "Moduł 16 wyjść cyfrowych", "Automatyka", CostKind.Material, "szt.", 780),
+            ("ZAS-24-10", "Zasilacz 24 V DC 10 A", "Zasilanie", CostKind.Material, "szt.", 520),
+            ("ROZ-3P-25", "Rozłącznik główny 3P 25 A", "Aparatura", CostKind.Material, "szt.", 210),
+            ("WYL-C10", "Wyłącznik nadprądowy C10 1P", "Aparatura", CostKind.Material, "szt.", 28),
+            ("STY-4KW", "Stycznik 4 kW, cewka 24 V DC", "Aparatura", CostKind.Material, "szt.", 145),
+            ("WYL-SIL-4A", "Wyłącznik silnikowy 2,5–4 A", "Aparatura", CostKind.Material, "szt.", 220),
+            ("KOR-4060", "Korytko grzebieniowe 40×60", "Osprzęt", CostKind.Material, "m", 18),
+            ("SZY-TS35", "Szyna montażowa TS35", "Osprzęt", CostKind.Material, "m", 12),
+            ("ZLA-2.5", "Złączka szynowa 2,5 mm²", "Osprzęt", CostKind.Material, "szt.", 3.2m),
+            ("PRZ-LGY-1.5", "Przewód LgY 1,5 mm²", "Osprzęt", CostKind.Material, "m", 1.9m)
+        ];
+        if (existing.Count > 0) return existing;
+        var items = rows.Select(r => new CatalogItem { Code = r.Code, Name = r.Name, Category = r.Category, Kind = r.Kind, Unit = r.Unit, UnitPrice = r.Price, Supplier = "cennik przykładowy" }).ToList();
+        db.CatalogItems.AddRange(items);
+        var kit = new CatalogKit { Name = "Szafa sterownicza 400 V", Description = "Przykład: obudowa, PLC z modułami, zasilanie 24 V, zabezpieczenia dla 4 napędów, osprzęt i montaż" };
+        db.CatalogKits.Add(kit);
+        foreach (var (code, qty) in new (string, decimal)[]
+        {
+            ("OBU-8060", 1), ("PLC-CPU", 1), ("PLC-DI16", 2), ("PLC-DO16", 1), ("ZAS-24-10", 1), ("ROZ-3P-25", 1), ("WYL-C10", 6),
+            ("STY-4KW", 4), ("WYL-SIL-4A", 4), ("KOR-4060", 6), ("SZY-TS35", 4), ("ZLA-2.5", 80), ("PRZ-LGY-1.5", 150), ("RBH-MONT", 40)
+        })
+            db.CatalogKitLines.Add(new CatalogKitLine { KitId = kit.Id, CatalogItemId = items.First(i => i.Code == code).Id, Quantity = qty });
+        return items;
     }
 }

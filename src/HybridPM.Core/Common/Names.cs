@@ -24,6 +24,8 @@ public static class Names
         ItemLinkKind.Implements => "Realizuje", ItemLinkKind.Relates => "Powiązane z",
         DependencyType.FS => "Koniec–początek (FS)", DependencyType.SS => "Początek–początek (SS)",
         DependencyType.FF => "Koniec–koniec (FF)", DependencyType.SF => "Początek–koniec (SF)",
+        CostKind.Material => "Materiał", CostKind.Labor => "Robocizna", CostKind.Service => "Usługa", CostKind.Other => "Inne",
+        RiskStatus.Open => "Otwarte", RiskStatus.Mitigating => "W trakcie reakcji", RiskStatus.Occurred => "Wystąpiło", RiskStatus.Closed => "Zamknięte",
         _ => value.ToString()
     };
 }

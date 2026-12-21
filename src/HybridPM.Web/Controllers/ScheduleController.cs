@@ -72,7 +72,7 @@ public class ScheduleController(AppDbContext db, AccessService access, PlanningS
         var p = g.Project;
         return Json(new
         {
-            tasks,
+            tasks, path = CriticalPath(g),
             links = g.Links.Where(l => numbers.ContainsKey(l.PredecessorId)).Select(l => new
             {
                 id = l.Id.ToString(), source = l.PredecessorId.ToString(), target = l.SuccessorId.ToString(), type = ((int)l.Type).ToString(), lag = l.LagDays,
@@ -86,6 +86,18 @@ public class ScheduleController(AppDbContext db, AccessService access, PlanningS
                 warnings = g.Phases.Where(x => x.Mode == PhaseMode.Agile && x.Status != PhaseStatus.Completed).Select(x => (x.Name, PlanningService.Forecast(g, x).Warning)).Where(x => x.Warning is not null).Select(x => $"{x.Name}: {x.Warning}")
             }
         });
+    }
+
+    /// <summary>Kroki ścieżki krytycznej z powodem oraz kroki prawie krytyczne (zapas 1–3 dni robocze).</summary>
+    private static object CriticalPath(ProjectGraph g)
+    {
+        object Step(CriticalStep s) => new
+        {
+            id = s.Item.Id, number = s.Item.Number, title = s.Item.Title, phase = s.Phase.Name, mode = Display.Css(s.Phase.Mode), milestone = s.Item.Type == WorkItemType.Milestone,
+            start = s.Item.PlannedStart.Pl(), finish = s.Item.PlannedFinish.Pl(), days = s.Item.DurationDays, slack = s.Item.TotalFloat, why = s.Why
+        };
+        var steps = Core.CriticalPath.Steps(g);
+        return new { steps = steps.Select(Step), near = Core.CriticalPath.Near(g).Select(Step), days = Core.CriticalPath.Days(g, steps), finish = g.Project.ExpectedFinish.Pl() };
     }
 
     [HttpPost]

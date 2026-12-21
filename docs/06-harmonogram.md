@@ -8,6 +8,8 @@
 
 ## 6.2. Plan
 
+**Uwaga:** kolumna „Tekst pracy” odnosi się do dawnych rozdziałów. Obowiązuje układ sekcji i plan z [dokumentu 11](11-wymagania-uczelni.md).
+
 **Stan na 19.12.2026:** kod z zakresu S1–S5 powstał wcześniej niż w planie. Zostaje próba wdrożenia na serwerze firmy, sprawdzenie i poprawki, więc czas z planu można przeznaczyć na testy z użytkownikami i tekst pracy. Szczegóły: [stan realizacji](08-stan-realizacji.md).
 
 ![Harmonogram](diagramy/11-harmonogram-pracy.png)

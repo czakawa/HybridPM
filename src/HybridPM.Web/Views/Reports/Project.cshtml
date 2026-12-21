@@ -1,0 +1,217 @@
+@model ProjectReport
+@{
+    Layout = null;
+    var r = Model;
+    var g = r.Graph;
+    var p = r.Project;
+    var s = r.Summary;
+    var c = r.Costs;
+    var phaseName = r.SinglePhase ? r.Phases[0].Phase.Name : null;
+    var title = r.SinglePhase ? $"Raport fazy „{phaseName}”" : "Raport projektu";
+    var critical = r.SinglePhase ? r.Critical.Where(x => x.Phase.Id == r.Phases[0].Phase.Id).ToList() : r.Critical;
+    var risks = r.SinglePhase ? r.Phases[0].Risks : c.Risks;
+    int n = 0;
+    string Css(PhaseMode m) => Display.Css(m);
+}
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="utf-8" />
+    <title>@p.Code – @title – @p.Today.Pl()</title>
+    <link rel="icon" href="~/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="~/css/report.css" asp-append-version="true" />
+</head>
+<body>
+    <div class="toolbar no-print">
+        <button type="button" class="btn primary" data-print>Zapisz jako PDF / drukuj</button>
+        <a class="btn" asp-controller="Projects" asp-action="Details" asp-route-id="@p.Id">Wróć do projektu</a>
+        <span>W oknie drukowania wybierz drukarkę <strong>Microsoft Print to PDF</strong> albo <strong>Zapisz jako PDF</strong>. Włącz „Grafika tła”, żeby zachować kolory.</span>
+    </div>
+
+    <header class="cover">
+        <div class="brand"><span class="brand-mark"><i></i><i></i><i></i></span>HybridPM</div>
+        <h1>@title</h1>
+        <p class="subtitle">@p.Code · @p.Name@(r.SinglePhase ? "" : $" · podejście {Names.Of(s.Approach).ToLower()}")</p>
+        <dl class="meta">
+            <div><dt>Stan na</dt><dd>@p.Today.Pl()</dd></div>
+            <div><dt>Wygenerowano</dt><dd>@r.GeneratedAt.Local()</dd></div>
+            <div><dt>Przygotował(a)</dt><dd>@r.Author</dd></div>
+            <div><dt>Plan bazowy</dt><dd>@(r.BaselineName ?? "brak")</dd></div>
+        </dl>
+    </header>
+
+    @if (!r.SinglePhase)
+    {
+        <section>
+            <h2>@(++n). Podsumowanie</h2>
+            <div class="kpis">
+                <div class="kpi health-@Display.Css(s.Health)"><span>Oczekiwany koniec</span><strong>@p.ExpectedFinish.Pl()</strong><small>@s.HealthReason</small></div>
+                <div class="kpi"><span>Postęp</span><strong>@s.Progress.Percent()</strong><div class="bar"><i style="width:@Math.Round(100 * s.Progress)%"></i></div></div>
+                <div class="kpi"><span>Termin</span><strong>@p.Deadline.Pl()</strong><small>plan bazowy @s.BaselineFinish.Pl()@(s.DelayDays != 0 ? $" ({(s.DelayDays > 0 ? "+" : "")}{s.DelayDays} dni rob.)" : "")</small></div>
+                <div class="kpi"><span>Kosztorys / budżet</span><strong>@c.Planned.Zl()</strong><small>budżet @c.Budget.Zl(), rezerwa @c.Reserve.Zl()</small></div>
+            </div>
+            <h3>Co z tego wynika</h3>
+            <ul class="notes">@foreach (var note in r.Notes) { <li>@note</li> }</ul>
+        </section>
+
+        <section>
+            <h2>@(++n). Fazy projektu</h2>
+            <p class="explain">Projekt hybrydowy dzieli pracę na fazy. Faza <span class="tag waterfall">kaskadowa</span> ma zadania z datami i zależnościami. Faza <span class="tag agile">zwinna</span> idzie sprintami, a jej długość wynika z prognozy prędkości zespołu. Wszystkie fazy tworzą jedną sieć, więc tempo sprintów przesuwa terminy prac kaskadowych.</p>
+            <table>
+                <thead><tr><th>Faza</th><th>Metodyka</th><th>Stan</th><th>Początek</th><th>Koniec</th><th class="r">Postęp</th><th class="r">Koszt plan</th><th class="r">Poniesiono</th></tr></thead>
+                <tbody>
+                    @foreach (var ph in r.Phases)
+                    {
+                        <tr><td><span class="dot @Css(ph.Phase.Mode)"></span>@(ph.Phase.Position + 1). @ph.Phase.Name</td><td>@Names.Of(ph.Phase.Mode)</td><td>@Names.Of(ph.Phase.Status)</td>
+                            <td>@ph.Dates?.Start.Pl()</td><td>@ph.Dates?.Finish.Pl()</td><td class="r">@ph.Progress.Percent()</td><td class="r">@ph.Cost.Planned.Zl()</td><td class="r">@ph.Cost.Incurred.Zl()</td></tr>
+                    }
+                </tbody>
+            </table>
+            <div class="timeline">
+                @{
+                    var dated = r.Phases.Where(x => x.Dates is not null).ToList();
+                    if (dated.Count > 0)
+                    {
+                        var from = dated.Min(x => x.Dates!.Value.Start).DayNumber;
+                        var to = Math.Max(dated.Max(x => x.Dates!.Value.Finish).DayNumber, (p.Deadline ?? DateOnly.MinValue).DayNumber) + 1;
+                        // Procenty do CSS zawsze z kropką, niezależnie od polskich ustawień liczb.
+                        string W(int a, int b) => Math.Max(0, Math.Round(100.0 * (b - a) / Math.Max(1, to - from), 2)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        string Wmin(int a, int b) => Math.Max(0.8, Math.Round(100.0 * (b - a) / Math.Max(1, to - from), 2)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        foreach (var ph in dated)
+                        {
+                            var (st, fi) = ph.Dates!.Value;
+                            <div class="tl-row"><span class="tl-name">@ph.Phase.Name</span><span class="tl-track"><i class="@Css(ph.Phase.Mode)" style="left:@W(from, st.DayNumber)%;width:@Wmin(st.DayNumber, fi.DayNumber + 1)%"></i>
+                                @if (p.Today.DayNumber >= from && p.Today.DayNumber <= to) { <b class="today" style="left:@W(from, p.Today.DayNumber)%"></b> }
+                                @if (p.Deadline is { } dl) { <b class="deadline" style="left:@W(from, dl.DayNumber)%"></b> }</span></div>
+                        }
+                        <p class="legend"><span><i class="lg waterfall"></i>kaskadowo</span><span><i class="lg agile"></i>zwinnie</span><span><i class="lg today"></i>dzień stanu @p.Today.Pl()</span>@if (p.Deadline is not null) { <span><i class="lg deadline"></i>termin @p.Deadline.Pl()</span> }</p>
+                    }
+                }
+            </div>
+        </section>
+    }
+
+    @foreach (var ph in r.Phases)
+    {
+        var phase = ph.Phase;
+        <section class="phase @(r.SinglePhase ? "" : "page-break")">
+            <h2>@(++n). Faza @(phase.Position + 1): @phase.Name <span class="tag @Css(phase.Mode)">@Names.Of(phase.Mode).ToLower()</span></h2>
+            <div class="kpis">
+                <div class="kpi"><span>Stan</span><strong>@Names.Of(phase.Status)</strong></div>
+                <div class="kpi"><span>Daty</span><strong class="sm">@ph.Dates?.Start.Pl() – @ph.Dates?.Finish.Pl()</strong>@if (ph.BaselineFinish is not null) { <small>w planie bazowym do @ph.BaselineFinish.Pl()</small> }</div>
+                <div class="kpi"><span>Postęp</span><strong>@ph.Progress.Percent()</strong><div class="bar"><i class="@Css(phase.Mode)" style="width:@Math.Round(100 * ph.Progress)%"></i></div></div>
+                <div class="kpi"><span>Koszty</span><strong class="sm">@ph.Cost.Planned.Zl()</strong><small>poniesiono @ph.Cost.Incurred.Zl()</small></div>
+            </div>
+            <h3>Wyjaśnienie</h3>
+            <ul class="notes">@foreach (var note in ph.Notes) { <li>@note</li> }</ul>
+
+            @if (phase.Mode == PhaseMode.Waterfall && ph.Steps.Count > 0)
+            {
+                <h3>Zadania</h3>
+                <table>
+                    <thead><tr><th>WBS</th><th>Zadanie</th><th>Początek</th><th>Koniec</th><th class="r">Dni</th><th class="r">Godz.</th><th class="r">Wykonano</th><th>Zapas</th></tr></thead>
+                    <tbody>
+                        @foreach (var (item, wbs, level) in g.Outline(phase))
+                        {
+                            <tr class="@(g.IsSummary(item) ? "summary" : "")"><td>@wbs</td><td style="padding-left:@(6 + 12 * (level - 1))px">#@item.Number @item.Title@(item.Type == WorkItemType.Milestone ? " ◆" : "")</td>
+                                <td>@item.PlannedStart.Pl()</td><td>@item.PlannedFinish.Pl()</td><td class="r">@item.DurationDays</td><td class="r">@item.EstimateHours.Num()</td><td class="r">@item.PercentComplete%</td>
+                                <td>@(item.ActualFinish is not null ? "zakończone" : item.IsCritical ? "krytyczne" : item.TotalFloat is { } f ? $"{f} dni" : "")</td></tr>
+                        }
+                    </tbody>
+                </table>
+            }
+            @if (phase.Mode == PhaseMode.Agile)
+            {
+                <h3>Sprinty</h3>
+                @if (ph.Sprints.Count == 0) { <p class="explain">Żaden sprint jeszcze się nie zaczął.</p> }
+                else
+                {
+                    <table>
+                        <thead><tr><th>Sprint</th><th>Daty</th><th>Cel</th><th>Stan</th><th class="r">Plan pkt</th><th class="r">Wykonano pkt</th></tr></thead>
+                        <tbody>@foreach (var sp in ph.Sprints) { <tr><td>@sp.Number</td><td>@sp.StartDate.Pl() – @sp.EndDate.Pl()</td><td>@sp.Goal</td><td>@Names.Of(sp.Status)</td><td class="r">@sp.CommittedPoints</td><td class="r">@(sp.Status == SprintStatus.Closed ? sp.CompletedPoints.ToString() : "trwa")</td></tr> }</tbody>
+                    </table>
+                }
+                @if (ph.Forecast is { } f)
+                {
+                    <p class="explain">Pozostało @f.RemainingPoints z @f.TotalPoints pkt. Prognoza: @(f.Forecast.ExpectedSprints?.ToString() ?? "?") sprintów (optymistycznie @(f.Forecast.OptimisticSprints?.ToString() ?? "?"), pesymistycznie @(f.Forecast.PessimisticSprints?.ToString() ?? "?")) przy prędkości @f.Forecast.Velocity.Num() pkt na sprint.</p>
+                }
+            }
+            @if (phase.Gate is { } gate && gate.Criteria.Count > 0)
+            {
+                <h3>Bramka odbioru: @Names.Of(gate.Decision).ToLower()</h3>
+                <ul class="checks">@foreach (var cr in gate.Criteria.OrderBy(x => x.Position)) { <li class="@(cr.IsMet ? "met" : "")">@(cr.IsMet ? "☑" : "☐") @cr.Text</li> }</ul>
+            }
+            @if (ph.Costs.Count > 0)
+            {
+                <h3>Koszty fazy</h3>
+                <table>
+                    <thead><tr><th>Krok</th><th>Pozycja</th><th class="r">Ilość</th><th class="r">Wartość</th><th>Stan</th></tr></thead>
+                    <tbody>
+                        @foreach (var grp in ph.Costs.GroupBy(x => (x.WorkItemId, Group: x.Group ?? x.Id.ToString())))
+                        {
+                            var first = grp.First();
+                            <tr><td>@(first.WorkItem is { } w ? $"#{w.Number} {w.Title}" : "cała faza")</td>
+                                <td>@(first.Group ?? first.Name)@(first.Group is null ? "" : $" ({Display.Count(grp.Count(), "pozycja", "pozycje", "pozycji")})")</td>
+                                <td class="r">@(first.Group is null ? $"{first.Quantity.Qty()} {first.Unit}" : "")</td><td class="r">@grp.Sum(x => x.Amount).Zl()</td>
+                                <td>@(grp.All(x => x.IncurredOn is not null) ? "poniesiony" : grp.Any(x => x.IncurredOn is not null) ? "częściowo" : "plan")</td></tr>
+                        }
+                    </tbody>
+                    <tfoot><tr><th colspan="3">Razem</th><th class="r">@ph.Cost.Planned.Zl()</th><th></th></tr></tfoot>
+                </table>
+            }
+        </section>
+    }
+
+    <section class="page-break">
+        <h2>@(++n). Ścieżka krytyczna@(r.SinglePhase ? " w tej fazie" : "")</h2>
+        <p class="explain">Ścieżka krytyczna to kroki bez zapasu czasu: opóźnienie każdego z nich o dzień przesuwa koniec projektu o dzień. Aplikacja liczy ją metodą CPM: przejście w przód daje najwcześniejsze terminy, przejście wstecz najpóźniejsze dopuszczalne, a zapas to różnica między nimi. Krok z zapasem 0, jeszcze niezakończony, jest krytyczny.@if (!r.SinglePhase && r.CriticalDays > 0) { <text> Od pierwszego kroku krytycznego do końca projektu zostało @r.CriticalDays dni roboczych.</text> }</p>
+        @if (critical.Count == 0) { <p class="explain">Brak kroków krytycznych@(r.SinglePhase ? " w tej fazie" : "").</p> }
+        else
+        {
+            <table>
+                <thead><tr><th>Lp.</th><th>Krok</th><th>Faza</th><th>Początek</th><th>Koniec</th><th class="r">Dni</th><th>Dlaczego krytyczny</th></tr></thead>
+                <tbody>@{ var k = 0; } @foreach (var x in critical) { <tr><td>@(++k).</td><td>#@x.Item.Number @x.Item.Title</td><td>@x.Phase.Name</td><td>@x.Item.PlannedStart.Pl()</td><td>@x.Item.PlannedFinish.Pl()</td><td class="r">@x.Item.DurationDays</td><td class="why">@x.Why</td></tr> }</tbody>
+            </table>
+        }
+        @if (!r.SinglePhase && r.Near.Count > 0)
+        {
+            <p class="explain">Prawie krytyczne (zapas 1–3 dni robocze): @string.Join("; ", r.Near.Select(x => $"#{x.Item.Number} {x.Item.Title} – {x.Item.TotalFloat} dni"))</p>
+        }
+    </section>
+
+    <section>
+        <h2>@(++n). Koszty@(r.SinglePhase ? "" : " i ryzyka")</h2>
+        <div class="charts">
+            <figure><figcaption>Koszty w fazach: poniesione, planowane i rezerwa na ryzyko</figcaption><div class="chart"><canvas id="phase-costs"></canvas></div></figure>
+            @if (!r.SinglePhase) { <figure><figcaption>Koszty narastająco na tle budżetu</figcaption><div class="chart"><canvas id="cost-curve"></canvas></div></figure> }
+        </div>
+        <p class="explain">Koszt jest planowany od początku kroku, do którego przypisano części, a koszt całej fazy od jej początku. Poniesione to pozycje oznaczone datą zakupu lub faktury. Rezerwa na ryzyko to suma kosztów skutków aktywnych ryzyk pomnożonych przez prawdopodobieństwo (1 = 10%, 2 = 30%, 3 = 50%, 4 = 70%, 5 = 90%).</p>
+        <h3>Ryzyka@(r.SinglePhase ? " fazy" : "")</h3>
+        @if (risks.Count == 0) { <p class="explain">Brak ryzyk w rejestrze.</p> }
+        else
+        {
+            <table>
+                <thead><tr><th>Nr</th><th>Ryzyko</th><th class="r">P × W</th><th class="r">Koszt skutków</th><th class="r">Rezerwa</th><th>Stan</th><th>Reakcja</th></tr></thead>
+                <tbody>@foreach (var x in risks) { <tr><td>R@(x.Number)</td><td>@x.Title</td><td class="r"><span class="score score-@x.Level">@x.Probability × @x.Impact = @x.Score</span></td><td class="r">@x.CostImpact.Zl()</td><td class="r">@(x.IsActive ? x.Exposure.Zl() : "–")</td><td>@Names.Of(x.Status)</td><td>@x.Response</td></tr> }</tbody>
+            </table>
+        }
+    </section>
+
+    <section class="glossary">
+        <h2>@(++n). Jak czytać raport</h2>
+        <dl>
+            <dt>Oczekiwany koniec</dt><dd>Data końca projektu z bieżącego harmonogramu i średniej prędkości sprintów. Optymistyczny i pesymistyczny wariant liczy się z najlepszych i najsłabszych sprintów.</dd>
+            <dt>Plan bazowy</dt><dd>Zapisana wersja harmonogramu, z którą porównuje się obecne terminy. Opóźnienie podano w dniach roboczych.</dd>
+            <dt>Postęp</dt><dd>W fazie kaskadowej: procent wykonania zadań ważony godzinami. W fazie zwinnej: wykonane punkty historyjek do wszystkich punktów. W projekcie: średnia faz ważona ich planowaną pracochłonnością.</dd>
+            <dt>Zapas</dt><dd>O ile dni roboczych krok może się opóźnić bez przesuwania końca projektu.</dd>
+            <dt>Bramka odbioru</dt><dd>Formalna decyzja o zakończeniu fazy na podstawie listy warunków.</dd>
+            <dt>Ocena ryzyka</dt><dd>Prawdopodobieństwo × wpływ w skali 1–5: 1–5 niska, 6–14 średnia, 15–25 wysoka.</dd>
+        </dl>
+    </section>
+    <footer class="foot">HybridPM · @p.Code · @title · stan na @p.Today.Pl()</footer>
+
+    <script type="application/json" id="report-data">@Html.Raw(ViewData["ChartJson"])</script>
+    <script src="~/lib/chartjs/chart.umd.min.js"></script>
+    <script src="~/js/report.js" asp-append-version="true"></script>
+</body>
+</html>

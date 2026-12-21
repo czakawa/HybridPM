@@ -1,0 +1,24 @@
+@model (ProjectGraph Graph, Guid? Phase, Guid? Item, string Id)
+@* Lista „gdzie naliczyć koszt”: cała faza albo konkretny krok harmonogramu lub backlogu. *@
+<select name="target" id="@Model.Id" class="form-select form-select-sm" required>
+    @foreach (var phase in Model.Graph.Phases)
+    {
+        <optgroup label="@(phase.Position + 1). @phase.Name">
+            <option value="p:@phase.Id" selected="@(Model.Item is null && Model.Phase == phase.Id)">Cała faza: @phase.Name</option>
+            @if (phase.Mode == PhaseMode.Waterfall)
+            {
+                foreach (var (item, wbs, level) in Model.Graph.Outline(phase))
+                {
+                    <option value="i:@item.Id" selected="@(Model.Item == item.Id)">@(new string('\u00a0', 2 * level))@wbs #@item.Number @item.Title</option>
+                }
+            }
+            else
+            {
+                foreach (var item in Model.Graph.Items.Where(x => x.PhaseId == phase.Id && x.Type is WorkItemType.Epic or WorkItemType.Story or WorkItemType.Bug).OrderBy(x => x.Type != WorkItemType.Epic).ThenBy(x => x.Position))
+                {
+                    <option value="i:@item.Id" selected="@(Model.Item == item.Id)">@("\u00a0\u00a0")#@item.Number @Names.Of(item.Type): @item.Title</option>
+                }
+            }
+        </optgroup>
+    }
+</select>

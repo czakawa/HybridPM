@@ -34,6 +34,7 @@ foreach ($rodzaj in 'serwer', 'lokalna') {
     New-Item $paczka -ItemType Directory | Out-Null
     Copy-Item $wspolne (Join-Path $paczka 'program') -Recurse
     Copy-Item (Join-Path $PSScriptRoot "$rodzaj/*") $paczka -Recurse
+    Copy-Item (Join-Path $PSScriptRoot 'wspolne/*') $paczka -Recurse # instrukcja dla użytkowników
     Compress-Archive -Path $paczka -DestinationPath $zip
     $suma = (Get-FileHash $zip -Algorithm SHA256).Hash
     Set-Content "$zip.sha256.txt" "$suma  $nazwa.zip"

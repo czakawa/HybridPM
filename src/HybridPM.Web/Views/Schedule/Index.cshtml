@@ -35,6 +35,19 @@
 </div>
 <div id="gantt" data-project="@Model.Id"></div>
 <p class="gantt-legend"><span><i class="lg waterfall"></i>Kaskadowo</span><span><i class="lg agile"></i>Zwinnie</span><span><i class="lg forecast"></i>Sprint przewidywany</span><span><i class="lg critical"></i>Krytyczne</span><span><i class="lg base"></i>Plan bazowy</span>@if (nav.CanManage) { <span class="text-secondary">Kliknij komórkę, aby ją zmienić. Poprzednicy: 3FS+2; 5</span> }</p>
+<section class="panel critical-list" id="critical-path" aria-live="polite">
+    <h2 class="panel-title"><span class="crit-mark" aria-hidden="true"></span>Kroki na ścieżce krytycznej</h2>
+    <p class="small text-secondary" data-path="summary"></p>
+    <div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Lp.</th><th>Krok</th><th>Faza</th><th>Początek</th><th>Koniec</th><th class="text-end">Dni rob.</th><th>Dlaczego krytyczny</th></tr></thead><tbody data-path="steps"></tbody></table></div>
+    <div data-path="near" class="mt-3"></div>
+    <p class="small mb-0 mt-2"><a href="#" data-help-critical>Jak aplikacja wyznacza ścieżkę krytyczną?</a></p>
+    <div class="small text-secondary mt-2" data-critical-help hidden>
+        Każde zadanie kaskadowe, kamień milowy i blok fazy zwinnej to węzeł sieci; zależności (FS, SS, FF, SF z opóźnieniem) to krawędzie.
+        Przejście w przód liczy najwcześniejsze terminy, przejście wstecz – najpóźniejsze, przy których koniec projektu się nie przesuwa.
+        Zapas = najpóźniejszy początek − najwcześniejszy początek. Krok z zapasem 0 (i jeszcze niezakończony) jest krytyczny: jego opóźnienie o dzień przesuwa koniec projektu o dzień.
+        Liczone są tylko dni robocze z kalendarza firmy. Zadania zbiorcze są krytyczne, gdy krytyczne jest któreś z ich podzadań.
+    </div>
+</section>
 @section Scripts {
     <script src="~/lib/dhtmlx-gantt/dhtmlxgantt.js"></script>
     <script src="~/js/schedule.js" asp-append-version="true"></script>

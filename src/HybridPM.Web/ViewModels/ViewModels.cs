@@ -128,6 +128,12 @@ public sealed record HistoryPage(List<AuditEvent> Events, int Page, bool HasMore
 
 public sealed record BoardPage(ProjectGraph Graph, Phase? Phase, Sprint? Sprint, List<WorkItem> Cards, Dictionary<Guid, string> EpicNames, string? Query, Guid? UserId, List<ProjectMember> Members);
 public sealed record SprintsPage(ProjectGraph Graph, Phase? Phase, PhaseForecast? Forecast, List<WorkItem> Epics, Sprint? Planned, Sprint? Active, List<Sprint> Closed, string ChartJson);
-public sealed record CardPage(WorkItem Item, ProjectRole Role, bool IsOpen, bool IsSummary, List<WorkItem> Epics, List<BoardColumn> Columns, List<ProjectMember> Members, List<(Dependency Link, WorkItem Other, bool Incoming)> Links, List<(WorkItemLink Link, WorkItem Other, bool Incoming)> Related, FilesPanel Files, List<AuditEvent> History);
+public sealed record CardPage(WorkItem Item, ProjectRole Role, bool IsOpen, bool IsSummary, List<WorkItem> Epics, List<BoardColumn> Columns, List<ProjectMember> Members, List<(Dependency Link, WorkItem Other, bool Incoming)> Links, List<(WorkItemLink Link, WorkItem Other, bool Incoming)> Related, FilesPanel Files, List<AuditEvent> History, List<CostItem> Costs);
 public sealed record FilesPanel(Guid ProjectId, Guid? ItemId, List<Attachment> Files, bool CanEdit, bool IsManager, Guid UserId);
 public sealed record WorkloadPage(Workload Load, DateOnly From, int Weeks, List<Absence> Absences, Guid? ProjectId, List<Project> Projects);
+
+// ---------- Koszty i ryzyka ----------
+
+public sealed record CostsPage(CostReport Report, List<CatalogItem> Catalog, List<CatalogKit> Kits, Guid? ItemId, Guid? EditId, string ChartJson);
+public sealed record RisksPage(CostReport Report, List<ProjectMember> Members, Risk? Editing, string ChartJson);
+public sealed record CatalogPage(List<CatalogItem> Items, List<CatalogKit> Kits, bool CanEdit, string Tab, string? Query, bool Archived, CatalogItem? Editing, ImportResult? Import);

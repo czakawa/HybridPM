@@ -12,6 +12,15 @@ public static class Display
     public static string Local(this DateTime d) => DateTime.SpecifyKind(d, DateTimeKind.Utc).ToLocalTime().ToString("dd.MM.yyyy HH:mm");
     public static string Percent(this double p) => $"{Math.Round(100 * p)}%";
     public static string Num(this double n) => n.ToString("0.##");
+    /// <summary>Kwota po polsku: 12 345,67 zł.</summary>
+    public static string Zl(this decimal value) => value.ToString("N2", Pl_) + " zł";
+    public static string Zl(this decimal? value) => value is { } v ? v.Zl() : "–";
+    public static string Qty(this decimal value) => value.ToString("0.###", Pl_);
+    /// <summary>Liczba do pola formularza: z przecinkiem, bez spacji, żeby dało się ją od razu zapisać.</summary>
+    public static string Input(this decimal value) => value.ToString("0.###", Pl_);
+    private static readonly System.Globalization.CultureInfo Pl_ = System.Globalization.CultureInfo.GetCultureInfo("pl-PL");
+    public static string Css(RiskStatus s) => s switch { RiskStatus.Open => "text-bg-warning", RiskStatus.Mitigating => "text-bg-primary", RiskStatus.Occurred => "text-bg-danger", _ => "text-bg-secondary" };
+
     public static string Css(PhaseMode mode) => mode == PhaseMode.Agile ? "agile" : "waterfall";
 
     public static string Css(PhaseStatus s) => s switch { PhaseStatus.Active => "text-bg-primary", PhaseStatus.Review => "text-bg-warning", PhaseStatus.Completed => "text-bg-success", _ => "text-bg-secondary" };

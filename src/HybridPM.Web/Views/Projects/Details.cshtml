@@ -13,6 +13,7 @@
         <p class="page-sub"><span class="approach approach-@s.Approach.ToString().ToLower()">@Names.Of(s.Approach)</span> @Names.Of(p.Status) · priorytet @Names.Of(p.Priority).ToLower()@(p.StatusDate is not null ? $" · stan na {p.StatusDate.Pl()}" : "")</p>
     </div>
     <div class="d-flex gap-2 flex-wrap">
+        <a class="btn btn-primary" asp-controller="Reports" asp-action="Project" asp-route-id="@p.Id" target="_blank"><i class="bi bi-file-earmark-pdf"></i> Raport PDF</a>
         <a class="btn btn-outline-secondary" asp-action="Export" asp-route-id="@p.Id"><i class="bi bi-download"></i> CSV</a>
         @if (nav.CanManage) { <a class="btn btn-outline-secondary" asp-action="Edit" asp-route-id="@p.Id">Dane projektu</a> }
         @if (nav.Role == ProjectRole.Manager)
@@ -122,6 +123,7 @@
                     {
                         <form asp-action="FinishPhase" asp-route-id="@phase.Id" method="post"><input type="hidden" name="projectId" value="@p.Id" /><button class="btn btn-sm btn-outline-primary">@(phase.Gate is null ? "Zakończ" : "Zgłoś do odbioru")</button></form>
                     }
+                    <a class="btn btn-sm btn-link" asp-controller="Reports" asp-action="Project" asp-route-id="@p.Id" asp-route-phaseId="@phase.Id" target="_blank"><i class="bi bi-file-earmark-pdf"></i> Raport fazy</a>
                     <a class="btn btn-sm btn-link" asp-action="Phase" asp-route-id="@phase.Id">Ustawienia</a>
                     @if (phase.Status == PhaseStatus.Planned)
                     {

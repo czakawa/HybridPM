@@ -9,6 +9,10 @@ public class DashboardController(ReportService reports) : AppController
 {
     public async Task<IActionResult> Index() => View(await reports.DashboardAsync());
 
+    /// <summary>Prywatność, pliki cookie i licencje. Dostępne także przed zalogowaniem.</summary>
+    [AllowAnonymous]
+    public IActionResult About() => View();
+
     [AllowAnonymous, IgnoreAntiforgeryToken]
     public IActionResult Error() => View("Status", 500);
 

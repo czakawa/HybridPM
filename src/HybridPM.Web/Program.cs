@@ -95,6 +95,9 @@ builder.Services.AddScoped<WorkItemService>();
 builder.Services.AddScoped<SprintService>();
 builder.Services.AddScoped<ResourceService>();
 builder.Services.AddScoped<ReportService>();
+builder.Services.AddScoped<CatalogService>();
+builder.Services.AddScoped<CostService>();
+builder.Services.AddScoped<ProjectReportService>();
 builder.Services.AddScoped<DemoSeeder>();
 builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<AttachmentService>();
@@ -123,7 +126,12 @@ using (var scope = app.Services.CreateScope())
         throw new InvalidOperationException("Brak migracji bazy. W konsoli menedżera pakietów wpisz: Add-Migration Start -Project HybridPM.Core -StartupProject HybridPM.Web");
     if (File.Exists(data.Database) && database.GetPendingMigrations().Any()) // nowa wersja programu: najpierw kopia
         await scope.ServiceProvider.GetRequiredService<BackupService>().CreateAsync(DateTime.Now);
-    database.Migrate(); // tworzy bazę albo aktualizuje ją z zachowaniem danych
+    try { database.Migrate(); } // tworzy bazę albo aktualizuje ją z zachowaniem danych
+    catch (InvalidOperationException e) when (e.Message.Contains("PendingModelChangesWarning"))
+    {
+        throw new InvalidOperationException("Model danych zmienił się od ostatniej migracji. W konsoli menedżera pakietów wpisz: " +
+            "Add-Migration NazwaZmiany -Project HybridPM.Core -StartupProject HybridPM.Web", e);
+    }
     database.ExecuteSqlRaw("PRAGMA journal_mode=WAL"); // odczyty nie czekają na zapis, także po odtworzeniu kopii
 }
 

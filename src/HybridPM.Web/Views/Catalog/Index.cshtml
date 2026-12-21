@@ -1,0 +1,149 @@
+@model CatalogPage
+@{
+    ViewData["Title"] = "Katalog części";
+    var e = Model.Editing;
+    var active = Model.Items.Where(i => !i.IsArchived).ToList();
+}
+<div class="page-head">
+    <div><h1 class="page-title">Katalog części</h1><p class="page-sub">Wspólny cennik części, usług i robocizny oraz zestawy, z których buduje się kosztorysy projektów.</p></div>
+</div>
+<ul class="nav nav-tabs mb-3">
+    <li class="nav-item"><a class="nav-link @(Model.Tab == "items" ? "active" : "")" asp-action="Index" aria-current="@(Model.Tab == "items" ? "page" : null)">Pozycje <span class="badge text-bg-light border">@active.Count</span></a></li>
+    <li class="nav-item"><a class="nav-link @(Model.Tab == "kits" ? "active" : "")" asp-action="Index" asp-route-tab="kits" aria-current="@(Model.Tab == "kits" ? "page" : null)">Zestawy <span class="badge text-bg-light border">@Model.Kits.Count</span></a></li>
+</ul>
+@if (!Model.CanEdit) { <div class="alert alert-light border small">Katalog zmienia administrator albo kierownik projektu. Możesz go przeglądać.</div> }
+
+@if (Model.Tab == "items")
+{
+    @if (Model.Import is { } imp)
+    {
+        <div class="alert @(imp.Errors.Count > 0 ? "alert-warning" : "alert-success")">
+            <strong>Wczytano cennik:</strong> nowych pozycji @imp.Added, zaktualizowanych @imp.Updated.
+            @if (imp.Errors.Count > 0) { <ul class="mb-0 mt-1 small">@foreach (var err in imp.Errors) { <li>@err</li> }</ul> }
+        </div>
+    }
+    <form method="get" class="filters mb-3">
+        <input type="search" name="q" value="@Model.Query" class="form-control form-control-sm" placeholder="Szukaj: indeks, nazwa, kategoria, dostawca" aria-label="Szukaj w katalogu" style="min-width:280px" />
+        <div class="form-check align-self-center mb-0"><input class="form-check-input" type="checkbox" name="archived" value="true" id="archived" checked="@Model.Archived" data-autosubmit /><label class="form-check-label" for="archived">Pokaż archiwum</label></div>
+        <button class="btn btn-sm btn-outline-secondary">Szukaj</button>
+    </form>
+    @if (Model.Items.Count == 0)
+    {
+        <div class="panel empty"><h2 class="h5">@(Model.Query is null ? "Katalog jest pusty" : "Nic nie znaleziono")</h2><p class="mb-0">@(Model.CanEdit && Model.Query is null ? "Dodaj pierwszą pozycję poniżej albo wklej cennik z Excela." : "")</p></div>
+    }
+    else
+    {
+        <section class="panel p-0 table-responsive">
+            <table class="table mb-0">
+                <thead><tr><th>Indeks</th><th>Nazwa</th><th>Kategoria</th><th>Rodzaj</th><th class="text-end">Cena</th><th>Dostawca</th>@if (Model.CanEdit) { <th><span class="visually-hidden">Czynności</span></th> }</tr></thead>
+                <tbody>
+                    @foreach (var i in Model.Items)
+                    {
+                        <tr class="@(i.IsArchived ? "text-secondary" : "")">
+                            <td class="text-nowrap fw-semibold">@i.Code</td>
+                            <td>@i.Name@if (i.IsArchived) { <span class="badge text-bg-secondary ms-1">archiwum</span> }</td>
+                            <td class="small">@i.Category</td>
+                            <td class="small">@Names.Of(i.Kind)</td>
+                            <td class="text-end text-nowrap">@i.UnitPrice.Zl() <span class="text-secondary small">/ @i.Unit</span></td>
+                            <td class="small">@i.Supplier</td>
+                            @if (Model.CanEdit)
+                            {
+                                <td class="text-end text-nowrap">
+                                    <a class="btn btn-sm btn-outline-secondary" asp-action="Index" asp-route-edit="@i.Id" asp-route-q="@Model.Query" asp-route-archived="@Model.Archived" asp-fragment="item-form" aria-label="Zmień @i.Code"><i class="bi bi-pencil"></i></a>
+                                    <form asp-action="Archive" method="post" class="d-inline"><input type="hidden" name="id" value="@i.Id" /><input type="hidden" name="archived" value="@(!i.IsArchived ? "true" : "false")" /><button class="btn btn-sm btn-outline-secondary" title="@(i.IsArchived ? "Przywróć" : "Do archiwum")" aria-label="@(i.IsArchived ? "Przywróć" : "Do archiwum"): @i.Code"><i class="bi @(i.IsArchived ? "bi-arrow-counterclockwise" : "bi-archive")"></i></button></form>
+                                    <form asp-action="Delete" method="post" class="d-inline" data-confirm="Usunąć @i.Code z katalogu? Kosztorysy zachowają swoje kopie."><input type="hidden" name="id" value="@i.Id" /><button class="btn btn-sm btn-outline-danger" aria-label="Usuń @i.Code"><i class="bi bi-trash"></i></button></form>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </section>
+    }
+    @if (Model.CanEdit)
+    {
+        <div class="columns">
+            <section class="panel" id="item-form">
+                <h2 class="panel-title">@(e is null ? "Nowa pozycja" : $"Zmień {e.Code}")</h2>
+                <form asp-action="Save" method="post">
+                    @if (e is not null) { <input type="hidden" name="id" value="@e.Id" /> }
+                    <div class="row g-2">
+                        <div class="col-sm-5"><label class="form-label" for="code">Indeks</label><input id="code" name="code" value="@e?.Code" class="form-control" required maxlength="40" placeholder="np. 3RT2016-1BB41" /></div>
+                        <div class="col-sm-7"><label class="form-label" for="name">Nazwa</label><input id="name" name="name" value="@e?.Name" class="form-control" required maxlength="200" placeholder="np. Stycznik 4 kW 24 V DC" /></div>
+                        <div class="col-sm-6"><label class="form-label" for="category">Kategoria</label><input id="category" name="category" value="@e?.Category" class="form-control" maxlength="60" list="categories" placeholder="np. Aparatura" /></div>
+                        <div class="col-sm-6"><label class="form-label" for="kind">Rodzaj</label><select id="kind" name="kind" class="form-select">@foreach (var k in Enum.GetValues<CostKind>()) { <option value="@k" selected="@(k == (e?.Kind ?? CostKind.Material))">@Names.Of(k)</option> }</select></div>
+                        <div class="col-sm-4"><label class="form-label" for="unit">Jednostka</label><input id="unit" name="unit" value="@(e?.Unit ?? "szt.")" class="form-control" required maxlength="12" /></div>
+                        <div class="col-sm-8"><label class="form-label" for="unitPrice">Cena netto za jednostkę (zł)</label><input id="unitPrice" name="unitPrice" value="@e?.UnitPrice.Input()" inputmode="decimal" class="form-control" required placeholder="0,00" /></div>
+                        <div class="col-12"><label class="form-label" for="supplier">Dostawca</label><input id="supplier" name="supplier" value="@e?.Supplier" class="form-control" maxlength="120" /></div>
+                    </div>
+                    <datalist id="categories">@foreach (var c in active.Select(i => i.Category).Where(c => c is not null).Distinct()) { <option value="@c"></option> }</datalist>
+                    <button class="btn btn-primary mt-3">@(e is null ? "Dodaj" : "Zapisz")</button>
+                    @if (e is not null) { <a class="btn btn-link mt-3" asp-action="Index">Anuluj</a> }
+                </form>
+            </section>
+            <section class="panel">
+                <h2 class="panel-title">Wklej cennik z Excela</h2>
+                <p class="small">Zaznacz w Excelu kolumny w tej kolejności i skopiuj (Ctrl+C):<br /><strong>indeks, nazwa, jednostka, cena, kategoria, dostawca</strong>. Dwie ostatnie są opcjonalne. Pozycja o istniejącym indeksie zostanie zaktualizowana.</p>
+                <form asp-action="Import" method="post">
+                    <textarea name="text" class="form-control font-monospace small" rows="6" required aria-label="Wiersze cennika" placeholder="3RT2016-1BB41&#9;Stycznik 4 kW 24 V DC&#9;szt.&#9;142,50&#9;Aparatura&#9;Siemens"></textarea>
+                    <button class="btn btn-outline-primary mt-2">Wczytaj</button>
+                </form>
+            </section>
+        </div>
+    }
+}
+else
+{
+    <p class="lead-text">Zestaw to lista części potrzebnych do jednego elementu, np. szafy sterowniczej. W kosztorysie projektu dodajesz cały zestaw do kroku harmonogramu, np. „Montaż szafy”, a aplikacja wpisuje wszystkie części z ilościami i cenami.</p>
+    @foreach (var kit in Model.Kits)
+    {
+        var total = kit.Lines.Sum(l => Math.Round(l.Quantity * l.CatalogItem.UnitPrice, 2));
+        <section class="panel">
+            <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
+                <div><h2 class="panel-title mb-1">@kit.Name</h2>@if (kit.Description is not null) { <p class="small text-secondary mb-2">@kit.Description</p> }</div>
+                <div class="text-end"><strong>@total.Zl()</strong><div class="small text-secondary">@Display.Count(kit.Lines.Count, "pozycja", "pozycje", "pozycji")</div></div>
+            </div>
+            @if (kit.Lines.Count > 0)
+            {
+                <div class="table-responsive"><table class="table table-sm mb-2">
+                    <thead><tr><th>Indeks</th><th>Nazwa</th><th class="text-end">Ilość</th><th class="text-end">Cena</th><th class="text-end">Wartość</th>@if (Model.CanEdit) { <th></th> }</tr></thead>
+                    <tbody>
+                        @foreach (var l in kit.Lines.OrderBy(l => l.CatalogItem.Category).ThenBy(l => l.CatalogItem.Name))
+                        {
+                            <tr><td class="text-nowrap">@l.CatalogItem.Code</td><td>@l.CatalogItem.Name@if (l.CatalogItem.IsArchived) { <span class="badge text-bg-secondary ms-1">archiwum</span> }</td><td class="text-end text-nowrap">@l.Quantity.Qty() @l.CatalogItem.Unit</td><td class="text-end text-nowrap">@l.CatalogItem.UnitPrice.Zl()</td><td class="text-end text-nowrap">@Math.Round(l.Quantity * l.CatalogItem.UnitPrice, 2).Zl()</td>
+                                @if (Model.CanEdit) { <td class="text-end"><form asp-action="RemoveKitLine" method="post"><input type="hidden" name="id" value="@l.Id" /><button class="btn-close btn-close-sm" aria-label="Usuń @l.CatalogItem.Code z zestawu"></button></form></td> }</tr>
+                        }
+                    </tbody>
+                </table></div>
+            }
+            @if (Model.CanEdit)
+            {
+                <form asp-action="AddKitLine" method="post" class="inline-add">
+                    <input type="hidden" name="kitId" value="@kit.Id" />
+                    <select name="itemId" class="form-select form-select-sm" aria-label="Część z katalogu" required>@foreach (var cat in active.GroupBy(c => c.Category ?? "Bez kategorii")) { <optgroup label="@cat.Key">@foreach (var c in cat) { <option value="@c.Id">@c.Code · @c.Name</option> }</optgroup> }</select>
+                    <input name="quantity" value="1" inputmode="decimal" class="form-control form-control-sm num" aria-label="Ilość" required />
+                    <button class="btn btn-sm btn-outline-primary">Dodaj część</button>
+                </form>
+                <details class="mt-2"><summary class="small">Zmień nazwę lub usuń zestaw</summary>
+                    <form asp-action="SaveKit" method="post" class="row g-2 mt-1"><input type="hidden" name="id" value="@kit.Id" />
+                        <div class="col-md-4"><input name="name" value="@kit.Name" class="form-control form-control-sm" required maxlength="160" aria-label="Nazwa zestawu" /></div>
+                        <div class="col-md-6"><input name="description" value="@kit.Description" class="form-control form-control-sm" maxlength="1000" aria-label="Opis zestawu" /></div>
+                        <div class="col-md-2"><button class="btn btn-sm btn-outline-secondary">Zapisz</button></div>
+                    </form>
+                    <form asp-action="DeleteKit" method="post" class="mt-2" data-confirm="Usunąć zestaw „@kit.Name”? Kosztorysy projektów nie zmienią się."><input type="hidden" name="id" value="@kit.Id" /><button class="btn btn-sm btn-outline-danger">Usuń zestaw</button></form>
+                </details>
+            }
+        </section>
+    }
+    @if (Model.CanEdit)
+    {
+        <section class="panel form-medium">
+            <h2 class="panel-title">Nowy zestaw</h2>
+            <form asp-action="SaveKit" method="post" class="row g-2">
+                <div class="col-md-5"><label class="form-label" for="kit-name">Nazwa</label><input id="kit-name" name="name" class="form-control" required maxlength="160" placeholder="np. Szafa sterownicza 400 V" /></div>
+                <div class="col-md-7"><label class="form-label" for="kit-desc">Opis</label><input id="kit-desc" name="description" class="form-control" maxlength="1000" placeholder="np. obudowa 800×600, PLC, zasilacz 24 V, zabezpieczenia" /></div>
+                <div class="col-12"><button class="btn btn-primary">Utwórz zestaw</button></div>
+            </form>
+        </section>
+    }
+}

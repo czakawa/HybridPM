@@ -1,0 +1,105 @@
+@model RisksPage
+@{
+    var nav = (ProjectNav)ViewData["Nav"]!;
+    ViewData["Title"] = "Ryzyka";
+    var r = Model.Report;
+    var g = r.Graph;
+    var e = Model.Editing;
+    var active = r.Risks.Where(x => x.IsActive).ToList();
+    string[] chance = ["", "bardzo mało prawdopodobne (10%)", "mało prawdopodobne (30%)", "możliwe (50%)", "prawdopodobne (70%)", "prawie pewne (90%)"];
+    string[] impact = ["", "pomijalny", "mały", "średni", "duży", "krytyczny"];
+    var canEdit = nav.CanContribute;
+}
+<div class="page-head">
+    <div><h1 class="page-title">Ryzyka</h1><p class="page-sub">Ocena: prawdopodobieństwo × wpływ (1–5). Rezerwa to suma kosztów skutków pomnożonych przez prawdopodobieństwo.</p></div>
+    @if (canEdit && e is null) { <a class="btn btn-sm btn-primary" href="#risk-form"><i class="bi bi-plus-lg"></i> Zgłoś ryzyko</a> }
+</div>
+
+<div class="stats">
+    <div class="stat"><span>Aktywne ryzyka</span><strong>@active.Count <small>w tym wysokich: @active.Count(x => x.Level == "high")</small></strong></div>
+    <div class="stat"><span>Rezerwa na ryzyko</span><strong>@r.Reserve.Zl()</strong><small class="text-secondary">wartość oczekiwana</small></div>
+    <div class="stat"><span>Kosztorys + rezerwa</span><strong>@((r.Planned + r.Reserve).Zl())</strong>@if (r.Budget is { } b) { <small class="@(r.Planned + r.Reserve > b ? "text-danger" : "text-secondary")">budżet @b.Zl()</small> }</div>
+    <div class="stat"><span>Wystąpiło</span><strong>@r.Risks.Count(x => x.Status == RiskStatus.Occurred)</strong><small class="text-secondary">dodaj ich koszty w kosztorysie</small></div>
+</div>
+
+<div class="charts">
+    <section class="panel">
+        <h2 class="panel-title">Macierz ryzyk</h2>
+        <div class="risk-matrix">
+            <div class="rm-axis-y" aria-hidden="true">Prawdopodobieństwo</div>
+            @for (var p = 5; p >= 1; p--)
+            {
+                <div class="rm-label" aria-hidden="true">@p</div>
+                for (var w = 1; w <= 5; w++)
+                {
+                    var score = p * w;
+                    var here = active.Where(x => x.Probability == p && x.Impact == w).ToList();
+                    <div class="rm-cell rm-@(score >= 15 ? "high" : score >= 6 ? "medium" : "low")" title="Prawdopodobieństwo @(p), wpływ @(w): ocena @(score)">
+                        @foreach (var x in here) { <a href="#risk-@x.Number" class="rm-chip" aria-label="R@(x.Number) @x.Title: prawdopodobieństwo @(p), wpływ @(w)">R@(x.Number)</a> }
+                    </div>
+                }
+            }
+            <div></div>@for (var w = 1; w <= 5; w++) { <div class="rm-label" aria-hidden="true">@w</div> }
+            <div class="rm-axis-x" aria-hidden="true">Wpływ</div>
+        </div>
+        <p class="small text-secondary mt-2 mb-0"><span class="rm-key rm-low"></span>niskie (1–5) <span class="rm-key rm-medium"></span>średnie (6–14) <span class="rm-key rm-high"></span>wysokie (15–25). Zamknięte ryzyka nie są pokazywane.</p>
+    </section>
+    <section class="panel"><h2 class="panel-title">Koszt ryzyk</h2><div class="chart chart-risk"><canvas id="risk-costs" role="img" aria-label="Wartość oczekiwana i pełny koszt skutków aktywnych ryzyk"></canvas></div></section>
+</div>
+<script type="application/json" id="risk-data">@Html.Raw(Model.ChartJson)</script>
+
+@if (r.Risks.Count > 0)
+{
+    <section class="panel p-0 table-responsive">
+        <table class="table mb-0 risk-table">
+            <thead><tr><th>Nr</th><th>Ryzyko</th><th>Faza</th><th class="text-center">P × W</th><th class="text-end">Koszt skutków</th><th class="text-end">Rezerwa</th><th>Właściciel</th><th>Stan</th>@if (canEdit) { <th><span class="visually-hidden">Czynności</span></th> }</tr></thead>
+            <tbody>
+                @foreach (var x in r.Risks)
+                {
+                    <tr id="risk-@x.Number" class="@(x.IsActive ? "" : "text-secondary")">
+                        <td class="fw-semibold">R@(x.Number)</td>
+                        <td><strong>@x.Title</strong>@if (x.Description is not null) { <div class="small text-secondary">@x.Description</div> }@if (x.Response is not null) { <div class="small"><i class="bi bi-shield-check"></i> @x.Response</div> }</td>
+                        <td class="small">@(x.PhaseId is { } ph ? g.Phases.FirstOrDefault(p => p.Id == ph)?.Name : "cały projekt")</td>
+                        <td class="text-center"><span class="score score-@x.Level" title="@chance[x.Probability], wpływ @impact[x.Impact]">@x.Probability × @x.Impact = @x.Score</span></td>
+                        <td class="text-end text-nowrap">@x.CostImpact.Zl()</td>
+                        <td class="text-end text-nowrap">@(x.IsActive ? x.Exposure.Zl() : "–")</td>
+                        <td class="small">@x.Owner?.DisplayName</td>
+                        <td><span class="badge @Display.Css(x.Status)">@Names.Of(x.Status)</span></td>
+                        @if (canEdit)
+                        {
+                            <td class="text-end text-nowrap">
+                                <a class="btn btn-sm btn-outline-secondary" asp-action="Index" asp-route-id="@g.Project.Id" asp-route-edit="@x.Id" asp-fragment="risk-form" aria-label="Zmień ryzyko R@(x.Number)"><i class="bi bi-pencil"></i></a>
+                                @if (nav.CanManage) { <form asp-action="Delete" asp-route-id="@g.Project.Id" method="post" class="d-inline" data-confirm="Usunąć ryzyko R@(x.Number)? Zwykle lepiej je zamknąć, żeby zostało w historii."><input type="hidden" name="riskId" value="@x.Id" /><button class="btn btn-sm btn-outline-danger" aria-label="Usuń ryzyko R@(x.Number)"><i class="bi bi-trash"></i></button></form> }
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </section>
+}
+else { <div class="panel empty"><h2 class="h5">Nie zgłoszono jeszcze ryzyk</h2><p class="mb-0">Zapisz, co może opóźnić projekt albo podnieść koszty, np. „Długi termin dostawy sterownika PLC”.</p></div> }
+
+@if (canEdit)
+{
+    <section class="panel form-medium" id="risk-form">
+        <h2 class="panel-title">@(e is null ? "Zgłoś ryzyko" : $"Zmień ryzyko R{e.Number}")</h2>
+        <form asp-action="Save" asp-route-id="@g.Project.Id" method="post">
+            @if (e is not null) { <input type="hidden" name="riskId" value="@e.Id" /> }
+            <div class="mb-2"><label class="form-label" for="title">Ryzyko</label><input id="title" name="title" value="@e?.Title" class="form-control" required maxlength="200" placeholder="np. Opóźnienie dostawy sterownika PLC" /></div>
+            <div class="row g-2 mb-2">
+                <div class="col-md-6"><label class="form-label" for="probability">Prawdopodobieństwo</label><select id="probability" name="probability" class="form-select">@for (var n = 1; n <= 5; n++) { <option value="@n" selected="@(n == (e?.Probability ?? 3))">@n – @chance[n]</option> }</select></div>
+                <div class="col-md-6"><label class="form-label" for="impact">Wpływ</label><select id="impact" name="impact" class="form-select">@for (var n = 1; n <= 5; n++) { <option value="@n" selected="@(n == (e?.Impact ?? 3))">@n – @impact[n]</option> }</select></div>
+                <div class="col-md-6"><label class="form-label" for="costImpact">Koszt skutków (zł)</label><input id="costImpact" name="costImpact" value="@e?.CostImpact?.Input()" inputmode="decimal" class="form-control" placeholder="np. 15 000" /><div class="form-text">Ile projekt straci, jeśli ryzyko wystąpi.</div></div>
+                <div class="col-md-6"><label class="form-label" for="phaseId">Faza</label><select id="phaseId" name="phaseId" class="form-select"><option value="">Cały projekt</option>@foreach (var p in g.Phases) { <option value="@p.Id" selected="@(p.Id == e?.PhaseId)">@p.Name</option> }</select></div>
+                <div class="col-md-6"><label class="form-label" for="ownerId">Właściciel</label><select id="ownerId" name="ownerId" class="form-select"><option value="">Nie wskazano</option>@foreach (var m in Model.Members) { <option value="@m.UserId" selected="@(m.UserId == e?.OwnerId)">@m.User.DisplayName</option> }</select></div>
+                <div class="col-md-6"><label class="form-label" for="status">Stan</label><select id="status" name="status" class="form-select">@foreach (var s in Enum.GetValues<RiskStatus>()) { <option value="@s" selected="@(s == (e?.Status ?? RiskStatus.Open))">@Names.Of(s)</option> }</select></div>
+            </div>
+            <div class="mb-2"><label class="form-label" for="description">Opis i przyczyna</label><textarea id="description" name="description" class="form-control" rows="2" maxlength="10000">@e?.Description</textarea></div>
+            <div class="mb-3"><label class="form-label" for="response">Reakcja</label><textarea id="response" name="response" class="form-control" rows="2" maxlength="2000" placeholder="np. Zamówić PLC od razu po zatwierdzeniu projektu; zapasowy dostawca">@e?.Response</textarea></div>
+            <button class="btn btn-primary">@(e is null ? "Zgłoś" : "Zapisz")</button>
+            @if (e is not null) { <a class="btn btn-link" asp-action="Index" asp-route-id="@g.Project.Id">Anuluj</a> }
+        </form>
+    </section>
+}
+@section Scripts { <script src="~/lib/chartjs/chart.umd.min.js"></script><script src="~/js/costs.js" asp-append-version="true"></script> }

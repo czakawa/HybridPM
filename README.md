@@ -77,6 +77,7 @@ Opis rozwiązania i plan testów w firmie: [Wdrożenie](docs/09-wdrozenie.md). P
 8. [Stan realizacji i testy](docs/08-stan-realizacji.md)
 9. [Wdrożenie: serwer i jeden komputer](docs/09-wdrozenie.md)
 10. [Przegląd bezpieczeństwa](docs/10-bezpieczenstwo.md)
+11. [Wymagania uczelni](docs/11-wymagania-uczelni.md)
 
 ## Wersje
 

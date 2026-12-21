@@ -19,6 +19,15 @@ public static class Limits
     public static int? Points(int? value) =>
         value is < 0 or > MaxPoints ? throw new DomainException($"Podaj od 0 do {MaxPoints} punktów.") : value;
 
+    public const decimal MaxMoney = 1_000_000_000m, MaxQuantity = 1_000_000m;
+
+    /// <summary>Kwota w złotych, zaokrąglona do groszy.</summary>
+    public static decimal Money(decimal value) =>
+        value is >= 0 and <= MaxMoney ? Math.Round(value, 2) : throw new DomainException("Podaj kwotę od 0 do 1 000 000 000 zł.");
+
+    public static decimal Quantity(decimal value) =>
+        value is > 0 and <= MaxQuantity ? Math.Round(value, 3) : throw new DomainException("Ilość musi być większa od zera i nie większa niż 1 000 000.");
+
     public static T Defined<T>(T value) where T : struct, Enum =>
         Enum.IsDefined(value) ? value : throw new DomainException("Wybrano nieistniejącą wartość z listy.");
 }

@@ -53,7 +53,23 @@ Biblioteki JavaScript sprawdzono poleceniem `npm audit` 19.12.2026: brak zgłosz
 | Dziennik logowań to dane osobowe i nie ma terminu usuwania | ustalić z firmą okres przechowywania |
 | Brak podpisu cyfrowego programu | certyfikat do podpisywania kodu, jeśli aplikacja trafi do innych firm |
 
-## 10.4. Źródła
+## 10.4. Wymagania prawne i dostępność
+
+Lista kontrolna z 19.12.2026. To ocena autora, a nie porada prawna.
+
+| Wymaganie | Potrzebne | Stan |
+|---|---|---|
+| Informacja o prywatności | tak | dodana strona „Prywatność i licencje”; firma uzupełnia swoje dane w `ustawienia.json` |
+| Informacja o plikach cookie | tak | na tej samej stronie |
+| Baner zgody na cookie | nie | tylko pliki niezbędne, brak reklam i statystyk |
+| Minimum danych | tak | było: nieobecność bez przyczyny, brak zbędnych pól |
+| Przegląd bibliotek i licencji | tak | lista na stronie, pliki licencji w aplikacji |
+| Usunięcie i kopia danych | tak | było: „Usuń dane”, „Pobierz moje dane” |
+| Opisy dla czytników, kontrast, klawiatura | tak | axe-core, reguły WCAG A i AA, 10 stron i karta w dwóch motywach: kontrast poprawiony, potem 0 naruszeń; narzędzie automatyczne nie zastępuje testu ręcznego |
+| Regulamin | dopiero przy sprzedaży lub udostępnieniu obcym firmom | brak |
+| Zwroty, opłaty, opinie, wypis z newslettera, zgoda rodzica | nie | aplikacja nie sprzedaje, nie wysyła reklam i jest narzędziem pracy |
+
+## 10.5. Źródła
 
 - OWASP Password Storage Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
 - CVE-2025-6965 w zależnościach Microsoft.Data.Sqlite: https://github.com/dotnet/efcore/issues/38476
